@@ -3,8 +3,9 @@
 #   juggle.gif  three chops in the order pressed, then Up, then Down: the arrow turns, the chop bar plays
 #   width.gif   orange turned while the chops play: the box shrinks to the first part, then the last
 #   back.gif    Back held, then let go: the window flips, the head runs back through each chop
-#   punch.gif   Gate's track squares lighting, then Phase and Echo turned on orange, then nothing held (Tim, 0.23:
-#               "showcase gate, phase, and echo"); the banner's clip is a shorter cut of the same three
+#   punch.gif   Gate's track squares lighting, then Phase turned on orange, then Echo held over it (two at once, Phase's
+#               name under Echo's) and turned, then nothing held (Tim, 0.23: "showcase gate, phase, and echo", "one of
+#               them should show double effects"); the banner's clip is a shorter cut of the same
 #   banner.png  the card (test/readme_banner.py) with the juggler's screen; banner.gif: the card cutting through
 #               the four clips, each captioned by the dots
 # Run from tapetricks/ (after building test/render_ui): python3 test/readme_gifs.py <opfont.svg> <media dir> [names]
@@ -48,15 +49,16 @@ def back():                                              # forward, Back held (m
 
 GATE, PHASE, ECHO = 6, 3, 19                             # chopunch.c FX_GATE, FX_PHASE, FX_THROW (Echo)
 
-def punch(short=False):                                  # (scene, frames): Gate's squares, Phase turned, Echo turned
+def punch(short=False):                                  # (scene, frames): Gate's squares, Phase turned, Echo over Phase
+    two = lambda k: 'two:%d,3,%d,%d,0' % (PHASE, ECHO, k)   # Phase held (at 2 bars), then Echo: both play, orange turns Echo
     if short:                                            # the banner's cut: 96 frames, about 5 s
         out = [('punch:%d,1,%d,1' % (GATE, t), 8) for t in (0, 1, 1 | 4, 1 | 4 | 8)]
-        out += [('punch:%d,%d,0,1' % (PHASE, k), 8) for k in (2, 3, 4, 3)]
-        out += [('punch:%d,%d,0,1' % (ECHO, k), 8) for k in (1, 2, 3, 2)]
+        out += [('punch:%d,%d,0,1' % (PHASE, k), 8) for k in (2, 3)] + [('punch:%d,3,0,1' % PHASE, 8)]
+        out += [(two(k), 8) for k in (2, 3, 4)] + [(two(2), 16)]
     else:
         out = [('punch:%d,1,%d,1' % (GATE, t), 10) for t in (0, 1, 1 | 4, 1 | 4 | 8, 4 | 8, 8, 2 | 8)]
-        out += [('punch:%d,%d,0,1' % (PHASE, k), 6) for k in (2, 3, 4, 3, 2, 1, 0, 1, 2)] + [('punch:%d,2,0,1' % PHASE, 6)]
-        out += [('punch:%d,%d,0,1' % (ECHO, k), 8) for k in range(6)] + [('punch:%d,2,0,1' % ECHO, 14)]
+        out += [('punch:%d,%d,0,1' % (PHASE, k), 6) for k in (2, 1, 0, 1, 2, 3)] + [('punch:%d,3,0,1' % PHASE, 10)]
+        out += [(two(k), 8) for k in (2, 1, 0, 1, 2, 3, 4, 5)] + [(two(2), 16)]
         out += [('punch:-1,0,0,1', 16)]
     return [sc for sc, n in out for _ in range(n)]
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/banner.gif" alt="Chop And Punch, tape chops and punch-in effects for the OP-1, in four clips drawn by its own screen code: juggle the bar (three chops in the order pressed, then Up, then Down), turn the width (each chop cut to its first part, then its last), play it backwards (Back held: the window flips), punch in (Gate's track squares lighting, then Phase and Echo turned)" width="100%">
+  <img src="media/banner.gif" alt="Chop And Punch, tape chops and punch-in effects for the OP-1, in four clips drawn by its own screen code: juggle the bar (three chops in the order pressed, then Up, then Down), turn the width (each chop cut to its first part, then its last), play it backwards (Back held: the window flips), punch in (Gate's track squares lighting, then Phase, then Echo over Phase: two at once)" width="100%">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
       <p><b>Play it backwards.</b> Hold Back and each chop plays backwards. The window flips while you hold it.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="media/punch.gif" alt="FX mode: Gate's four track squares lighting blue as track keys are held, then Phase turned from 1/4 bar to 4 bars, then Echo from 1/16 to 1/2">
+      <img src="media/punch.gif" alt="FX mode: Gate's four track squares lighting blue as track keys are held, then Phase turned, then Echo held over it, both playing, Phase's name under Echo's while orange turns Echo from 1/16 to 1/2">
       <p><b>Punch in.</b> Tap Shift for 20 effects. Gate, Trem, Fade and Sway can work on single tape tracks: hold a track key and its square lights.</p>
     </td>
   </tr>
