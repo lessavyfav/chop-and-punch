@@ -98,7 +98,7 @@ footer{flex-wrap:wrap}
 /* Chop And Punch */
 @media print{
   .sheet.first{break-before:auto}              /* "What is this?" opens page 1, under the title */
-  .hg-quick{break-before:page}                 /* the quick start a page of its own */
+  .hg-quick{break-before:auto;height:auto}     /* 0.24: the quick start opens page 1, under the title */
 }
 .figs2 .r .screen>img,.figs2 .r .screen figcaption{max-width:430px}
 .diagram.keys{margin:2px 0 0}

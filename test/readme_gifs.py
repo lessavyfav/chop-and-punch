@@ -6,6 +6,10 @@
 #   punch.gif   Gate's track squares lighting, then Phase turned on orange, then Echo held over it (two at once, Phase's
 #               name under Echo's) and turned, then nothing held (Tim, 0.23: "showcase gate, phase, and echo", "one of
 #               them should show double effects"); the banner's clip is a shorter cut of the same
+#   record.gif  0.24's Record (Tim): Record + Filter written (the fist turned over, the edge red where it writes), played
+#               back (orange where the loop holds an effect, dim orange ahead), Record + Gate added, Record tapped alone
+#               over Filter's end (white there after); the banner's cut leaves the tap out
+#   latch.gif   0.24's Latch: chops let go keep playing ("latch" by the length), a new set when one is pressed
 #   banner.png  the card (test/readme_banner.py) with the juggler's screen; banner.gif: the card cutting through
 #               the four clips, each captioned by the dots
 # Run from tapetricks/ (after building test/render_ui): python3 test/readme_gifs.py <opfont.svg> <media dir> [names]
@@ -62,9 +66,41 @@ def punch(short=False):                                  # (scene, frames): Gate
         out += [('punch:-1,0,0,1', 16)]
     return [sc for sc, n in out for _ in range(n)]
 
+FILTER = 4                                               # chopunch.c FX_FILTER (orange 9: low pass 1 kHz)
+BAR = 3072                                               # ticks a bar (chopunch.c LP_BAR)
+
+def record(n=60, tap=True):                              # a 2-bar loop, n frames a pass
+    L = 2 * BAR; T = lambda b: int(b * BAR)
+    def at(k): return int((k % n + 0.5) * L / n)
+    def sc(fx, k, pos, wr, wn, spans):
+        mp = ','.join('%d-%d' % (a, b) for a, b in spans if b > a)
+        return 'LOOP=2,%d,%d,%d,%d;MAP=%s|punch:%d,%d,0,1' % (pos, wr, wr, wn, mp, fx, k)
+    fl, gt, cut = (T(0.30), T(0.80)), (T(1.20), T(1.60)), T(0.55)
+    out = []
+    for p in range(4 if tap else 3):
+        for k in range(n):
+            pos = at(k); spans = []; fx, kk, wr, wn = -1, 0, 0, 0
+            f_end = fl[1] if p or pos >= fl[1] else max(fl[0], pos + 1)
+            if p == 0 and pos >= fl[0] or p: spans.append((fl[0], f_end))
+            if p >= 1 and (p >= 2 or pos >= gt[0]): spans.append((gt[0], gt[1] if p >= 2 or pos >= gt[1] else pos + 1))
+            if p == 3 and pos >= cut: spans[0] = (fl[0], cut)
+            if p == 0 and fl[0] <= pos < fl[1]: fx, kk, wr, wn = FILTER, 9, 1, pos - fl[0] + 1        # Record + Filter
+            elif p == 1 and gt[0] <= pos < gt[1]: fx, kk, wr, wn = GATE, 2, 1, pos - gt[0] + 1        # Record + Gate
+            elif p == 3 and cut <= pos < fl[1]: fx, kk, wr, wn = -1, 0, 1, pos - cut + 1             # Record alone: quiet
+            elif any(a <= pos < b for a, b in spans[:1]): fx, kk = FILTER, 9                          # the loop's Filter
+            elif p >= 2 and gt[0] <= pos < gt[1]: fx, kk = GATE, 2                                    # the loop's Gate
+            out.append(sc(fx, kk, pos, wr, wn, spans))
+    return out
+
+def latch():                                             # Latch on: three chops let go play on, then a new set of two
+    st = 'LATCH=1|'
+    return ([st + chop(0, 0, 0, 16, [2, 5, 9], c, h) for c, h in steps([2, 5, 9] * 3, 16)] +
+            [st + chop(0, 0, 0, 16, [1, 11], c, h) for c, h in steps([1, 11] * 4, 16)])
+
 CLIPS = [('juggle', juggle, 'JUGGLE THE BAR'), ('width', width, 'TURN THE WIDTH'), ('back', back, 'PLAY IT BACKWARDS'),
-         ('punch', punch, 'PUNCH IN')]
-BANNER_CUT = {'punch': lambda: punch(short=True)}       # a clip's own cut for the banner (else its first 96 frames)
+         ('punch', punch, 'PUNCH IN'), ('record', record, 'RECORD A LOOP'), ('latch', latch, 'LATCH THE CHOPS')]
+BANNER_CUT = {'punch': lambda: punch(short=True), 'record': lambda: record(32, tap=False)}   # a clip's own cut for the
+NOT_IN_BANNER = {'latch'}                                # banner (else its first 96 frames)
 
 def shots(font, scenes, sizes):
     """each scene once (the same state repeats in a clip), at each size: {size: [frames]}"""
@@ -94,7 +130,9 @@ def main():
     G, B = (640, 320), (RB.SW, RB.SW // 2)
     banner = want('banner.gif') or want('banner.png'); clips = []
     for name, fn, cap in CLIPS:
-        if not (want(name + '.gif') or banner): continue
+        if not (want(name + '.gif') or (banner and name not in NOT_IN_BANNER)): continue
+        if name in NOT_IN_BANNER:
+            save_gif(os.path.join(media, name + '.gif'), shots(font, fn(), [G])[G], MS); continue
         if banner and name in BANNER_CUT:
             fr = shots(font, fn(), [G]) if want(name + '.gif') else {G: []}
             fr[B] = shots(font, BANNER_CUT[name](), [B])[B]

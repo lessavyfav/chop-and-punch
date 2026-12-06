@@ -4,7 +4,8 @@
  * cc -std=gnu99 -DOP1_HOST -I test/mock/harness -I test/mock -I $SDK -I chopunch test/render_ui.c -o test/render_ui -lm
  * test/render_ui <scene>      (punch-1 .. punch-5, chop-1 .. chop-4)
  * test/render_ui chop:len,order,width,n,held,play,head,back,nomem | punch:fx,k,tracks,mem   (any state: the manual's
- *   figures, manual/make_page.py, and the GitHub page's GIFs, test/readme_gifs.py) */
+ *   figures, manual/make_page.py, and the GitHub page's GIFs, test/readme_gifs.py); 0.24: LOOP=bars,tick,writing,rec and LATCH=1
+ *   in the environment add Record's loop and Latch */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -71,6 +72,15 @@ int main(int argc, char **argv)
     }
     else { fprintf(stderr, "render_ui: no scene %s\n", sc); return 1; }
     if (!strcmp(sc, "punch-2")) { static int16_t mem[16]; tc_echo.ptr = mem; }
+    const char *lp = getenv("LOOP");                  /* 0.24: LOOP=bars,tick,writing,rec: Record's loop on the edge (rec: Record */
+    if (lp) {                                         /* held, the fist turned over; it needs the pool, punch's mem 1) */
+        int b, t, w, r, wn = 0; if (sscanf(lp, "%d,%d,%d,%d,%d", &b, &t, &w, &r, &wn) < 4) return 1;   /* (wn: the red's ticks) */
+        lp_bars = (uint8_t)b; lp_pos = t; lp_wr = (uint8_t)w; snaps[snap_i].rec = (uint8_t)r; lp_wn = wn;
+    }
+    const char *mp = getenv("MAP");                   /* 0.24: MAP=a-b,a-b,...: the ticks the loop holds effects at (the map's */
+    for (int a, b, k; mp && sscanf(mp, "%d-%d%n", &a, &b, &k) == 2; mp += k, mp += *mp == ',') /* cells, by their middles) */
+        for (int c = 0; c < LP_ROWS / LP_CELL; c++) { const int m = c * LP_CELL + LP_CELL / 2; if (m >= a && m < b) lp_mset(c * LP_CELL, 1); }
+    if (getenv("LATCH")) lat_on = 1;                  /* 0.24: Latch on (the juggler) */
     printf("FRAME\n"); tc_draw();
     return 0;
 }

@@ -2,6 +2,19 @@
 
 Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are named as they were at the time; 0.18 renamed Close, Throw and Formant to Thick, Echo and Mouth. s6 is key 6, the tape's Chop trick (the docs call it that since 0.23).
 
+## 0.24 (2026-12-06)
+
+- **Record** (Tim) on low F. 6/8 is gone; Gate and every effect after it move one key right. Hold Record and what you play in FX mode goes into a loop of up to 4 bars: the effects, the track keys and orange's turns, in time. Let go and the loop plays them back as if you held them.
+- Record writes over what's there: what you hold goes in, nothing from under it. Held alone it writes silence, so a tap clears that spot.
+- An effect you hold plays over the loop, with or without Record: only yours plays and shows while you hold it.
+- Orange with nothing held sets the loop's length: off, or 1 to 4 bars (2 to start; a push goes back to 2). Shorter keeps the bars before the cut; off clears it. Record has no orange of its own.
+- The loop starts empty with key 6 and keeps playing in the juggler and back in FX mode; Record works only in FX mode. Letting go of key 6 clears the loop.
+- On screen, holding Record turns the fist over (an orange window, a black fist). The main window's bottom edge shows the loop's bars and what they hold: orange where an effect is recorded, white where nothing is, dim orange ahead; red for what the press you're holding writes.
+- **Latch** (Tim) takes 16T's key, high E: 16T was faster than needed. With Latch on, chops you let go keep playing; press one with none held and it starts a new set; tap Latch again to turn it off. It stays on over Shift and key 6 until you tap it off, and the juggler says "latch".
+- **Up and Down** stay set (Tim), like the lengths: tap one, tap the other to swap, tap it again for the order you pressed. Letting go of key 6 clears them. Back is still held.
+- **Gate's manual** (Tim), left of 1/32 on orange: a mute while you hold it, on the whole mix or the tracks held.
+- The manual is shorter: 6 pages instead of 11.
+
 ## 0.23 (2026-12-06)
 
 - Ghost is lighter on the CPU, with exactly the same sound (Tim: "lighter Ghost"). It keeps its memory in faster RAM and works through each block in longer, straighter runs.

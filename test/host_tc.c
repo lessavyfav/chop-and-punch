@@ -50,6 +50,7 @@ static int key(int code, int pressed) { op1_input in = { OP1_IN_KEY, (uint8_t)co
 static int kx(int idx, int pressed) { return key(code_of(idx), pressed); }
 static int key_of(int f) { for (int i = 0; i < 20; i++) if (KEY_FX[i] == f) return i; return -1; }   /* an effect's key (0.17), -1: none */
 static int fxk(int f, int pressed) { return kx(key_of(f), pressed); }
+static int fx_keyed(int f) { return f != FX_REC && key_of(f) >= 0; }   /* an effect on a key (pump: none since 0.17; 0.24 Record isn't one) */
 static int knob(int k, int delta) { op1_input in = { OP1_IN_KNOB, (uint8_t)k, 0, 0, (int16_t)delta, 2, 0 }; return tc_input(&in); }
 static void tone_blocks(int n, double hz, int amp, int *ph)   /* n blocks of a tone in, the tape stopped */
 {
@@ -132,7 +133,7 @@ static void run(int lat, int ld, int32_t bpm10, int32_t phase, int64_t head0, co
     int64_t head = head0;
     const double G = (double)head0 + phase;
     ev_t ev[64]; int nev = 0;
-    int chops[16], nch = 0, len = 0, order = 0, ordkeys[4], nok = 0;
+    int chops[16], nch = 0, len = 0, order = 0;
     double a = 0; int on = 0, latched = 0, tap = 0, t0 = 0, late_ev = -1;
     int end = sc[ns - 1].blk + 40, si = 0, misses = 0; double worst = 0;
     for (int blk = 0; blk < end; blk++) {
@@ -145,18 +146,17 @@ static void run(int lat, int ld, int32_t bpm10, int32_t phase, int64_t head0, co
             CHECK(took, "%s: key %d %d taken", what, s->idx, s->down);
             if (s->idx == -1) {                       /* s6: a tap latches, a hold is momentary, s6 again lets a latch go */
                 if (s->down) {
-                    if (!on) { on = 1; latched = 0; tap = 1; t0 = blk; nch = nok = len = 0; a = G + Lb * fl(xt - G, Lb); }
-                    else if (latched) { on = latched = 0; nch = nok = len = 0; }
+                    if (!on) { on = 1; latched = 0; tap = 1; t0 = blk; nch = order = len = 0; a = G + Lb * fl(xt - G, Lb); }
+                    else if (latched) { on = latched = 0; nch = order = len = 0; }
                 } else if (on && !latched) {
-                    if (tap && blk - t0 <= TAP_BLOCKS) latched = 1; else { on = 0; nch = nok = len = 0; }
+                    if (tap && blk - t0 <= TAP_BLOCKS) latched = 1; else { on = 0; nch = order = len = 0; }
                 }
             } else if (s->idx == -2) { if (s->down) tap = 0; }   /* the scripts don't leave the juggler */
             else if (s->idx < 16) {
                 if (s->down) chops[nch++] = s->idx;
                 else { int k = 0; for (int j = 0; j < nch; j++) if (chops[j] != s->idx) chops[k++] = chops[j]; nch = k; }
-            } else if (s->idx == J_UP || s->idx == J_DOWN) {
-                if (s->down) ordkeys[nok++] = s->idx;
-                else { int k = 0; for (int j = 0; j < nok; j++) if (ordkeys[j] != s->idx) ordkeys[k++] = ordkeys[j]; nok = k; }
+            } else if (s->idx == J_UP || s->idx == J_DOWN) {   /* 0.24 (Tim): they latch; again, off; the other replaces */
+                if (s->down) { const int d = s->idx == J_UP ? 1 : 2; order = order == d ? 0 : d; }
             } else if (s->idx != J_BACK && s->down) { /* a length latches; the same again lets it go (Tim, 0.5) */
                 const int l = s->idx == J_L8 ? 1 : s->idx == J_L4 ? 2 : s->idx == J_L8T ? 3 : s->idx == J_L4T ? 4 : 5;
                 len = len == l ? 0 : l;
@@ -164,7 +164,6 @@ static void run(int lat, int ld, int32_t bpm10, int32_t phase, int64_t head0, co
             changed = 1;
         }
         if (changed) {
-            order = nok ? (ordkeys[nok - 1] == J_UP ? 1 : 2) : 0;
             ev_t *e = &ev[nev++]; e->blk = blk; e->on = on; e->a = a;
             ref_state(e, Lb, chops, nch, len, order);
         }
@@ -206,6 +205,58 @@ static void run(int lat, int ld, int32_t bpm10, int32_t phase, int64_t head0, co
 
 static void idle(int n) { for (int i = 0; i < n; i++) { host_pos_q6 += 64 << 6; tc_block(); } }
 
+/* ---- 0.24: Record's loop. A block of the mix in (kept, to compare); till the loop's at a tick; what was written where ---- */
+static int16_t lb_in[64]; static int32_t lb_a;      /* the first tick the block covered (it may be the last one's last) */
+static void lblk(int *ph)
+{
+    for (int i = 0; i < 64; i++, (*ph)++)
+        host_out_l[i] = host_out_r[i] = lb_in[i] = (int16_t)(7000 * sin(*ph * 2 * M_PI * 330 / 44100) + 6000 * sin(*ph * 2 * M_PI * 4000 / 44100));
+    host_pos_q6 += 64 << 6; const int32_t x0 = x; tc_block();
+    const int32_t L = lp_n * LP_BAR;
+    lb_a = L && lp_anch ? (int32_t)r64(lp_tick(x0) - lp_P0, L) : 0; if (lb_a < 0) lb_a += L;
+}
+static int lb_dry(void) { for (int i = 0; i < 64; i++) if (host_out_l[i] != lb_in[i] || host_out_r[i] != lb_in[i]) return 0; return 1; }
+static int ke_cnt(int f, int32_t a, int32_t e)       /* effect f's steps at ticks a .. e */
+{ int n = 0; for (int k = 0; k < ke_n; k++) { const int32_t t = (int32_t)(ke[k] >> 12); n += (int)(ke[k] >> 7 & 31u) == f && t >= a && t <= e; } return n; }
+static uint32_t lp_at(int32_t t)                      /* the keys the loop holds at tick t */
+{ const uint32_t w = lp_mem()[t]; return (w >> 24) == lp_bg[lp_bar(t)] ? w & LP_KEYS : 0; }
+static int edge(ln_t *o, int max)                    /* the loop edge's runs as drawn (Tim: what the loop holds) */
+{ int k = 0; for (int i = 0; i < n_lines && i < 512 && k < max; i++) if (lines[i].y0 == OP1_Q10(PY1) && lines[i].y1 == OP1_Q10(PY1) && lines[i].x0 >= OP1_Q10(IX1)) o[k++] = lines[i]; return k; }
+static int32_t ex(int i, int n, int32_t t)            /* where tick t (of bar i) is on the edge of n bars */
+{ const int32_t G = OP1_Q10(EDGE_GAP), seg = (OP1_Q10(PX1 - IX1) - G * (n - 1)) / n; return OP1_Q10(IX1) + i * (seg + G) + seg * (t - i * LP_BAR) / LP_BAR; }
+static void lp_to(int32_t t, int *ph) { for (int n = 0; n < 40000 && (lp_pos < t || lp_pos >= t + 3); n++) lblk(ph); }
+typedef struct { int32_t a, e; int fx, tr; } lw_t;   /* ticks a .. e hold effect fx (on tracks tr) */
+static lw_t lw[8]; static int lw_n;
+static void lw_rec(int f, int trk, int32_t at, int blocks, int *ph)   /* Record, the track keys, then f held over blocks */
+{
+    lp_to(at, ph); fxk(FX_REC, 1);
+    for (int t = 0; t < 4; t++) if (trk >> t & 1) kx(20 + t, 1);
+    fxk(f, 1);
+    lw_t *w = &lw[lw_n++]; w->fx = f; w->tr = trk;
+    for (int b = 0; b < blocks; b++) { lblk(ph); if (!b) w->a = lb_a; }
+    w->e = lp_pos; fxk(f, 0);
+    for (int t = 0; t < 4; t++) if (trk >> t & 1) kx(20 + t, 0);
+    fxk(FX_REC, 0);
+}
+static int lw_pass(int blocks, int *ph)               /* the loop plays: each block's effect (and tracks) what was written over its */
+{                                                     /* ticks, running; the sound dry away from them */
+    int bad = 0;
+    for (int b = 0; b < blocks; b++) {
+        lblk(ph); const int32_t a = lb_a, e = lp_pos;
+        int want = -1, wtr = 0, near = 0, into = 0;
+        for (int k = 0; k < lw_n; k++) {
+            const lw_t *w = &lw[k];
+            if (a <= e ? a <= w->e && e >= w->a : w->a <= e || w->e >= a) { want = w->fx; wtr = w->tr; into = a - w->a; }
+            if (a <= e && a <= w->e + 16 && e >= w->a) near = 1;   /* in it, or its fade out */
+        }
+        const int ok = cur.fx == want && cur.fx2 == -1 && (want < 0 || cur.tracks == wtr) && (want < 0 || into < 14 || fx_running(want)) && (near || lb_dry());
+        if (!ok && !bad && getenv("TC_DEBUG")) printf("  lw_pass: ticks %d..%d want %d (trk %d) got %d %d (trk %d) dry %d\n", a, e, want, wtr, cur.fx, cur.fx2, cur.tracks, lb_dry());
+        if (!ok && !bad && getenv("TC_DEBUG")) printf("    active %d anch %d n %d x0 %d x %d on %d mode %d jumps %d pending %d\n", active, lp_anch, lp_n, lp_x0, x, S()->on, S()->mode, (int)n_jumps, pending);
+        bad += !ok;
+    }
+    return bad;
+}
+
 /* ---- Back (0.12): the model tape plays sound, each sample naming its place on the tape (L, R: two base-32749
  * digits). The reference (doubles, apart from the plugin's code) says which place each sample should come from ---- */
 static int16_t tv_l(int64_t p) { return (int16_t)(p % 32749 - 16374); }
@@ -242,7 +293,7 @@ static void back_case(const bk_case_t *c, int lat, int ld)
     int64_t head = head0;
     const double G = (double)head0 + phase, Lb = Li;
     const int b_s6 = 10;
-    const int lk = c->lenkey == J_L8 ? 1 : c->lenkey == J_L4 ? 2 : c->lenkey == J_L8T ? 3 : c->lenkey == J_L4T ? 4 : c->lenkey == J_L16T ? 5 : 0;
+    const int lk = c->lenkey == J_L8 ? 1 : c->lenkey == J_L4 ? 2 : c->lenkey == J_L8T ? 3 : c->lenkey == J_L4T ? 4 : 0;
     bk_e.on = 1; bk_e.a = G + Lb * fl((double)head0 + 64.0 * b_s6 - G, Lb);
     ref_state(&bk_e, Lb, c->ch, c->nch, lk, 0);
     bk_alone = c->alone;
@@ -331,7 +382,7 @@ int main(void)
       CHECK(!bad, "q64, r64: %d of 2000225 differ from / and %%", bad);
       printf("maths: %s\n", bad ? "FAILED" : "q64 and r64 give / and %'s results (2,000,225 pairs)"); }
     /* the juggler: one chop, an arp in press order, a wrap at 1/8 (keys landing on one chop), up, down, triplets,
-     * 16t (and tapped off), a key let go mid-arp, then let go of s6; the steps are 100 blocks, so the arp runs over
+     * 4t (and tapped off), a key let go mid-arp, then let go of s6; the steps are 100 blocks, so the arp runs over
      * several bars. Run held, and latched (a tap, then s6 again to let go). */
     const int B = 100;
     const step_t sc[] = {
@@ -339,17 +390,18 @@ int main(void)
         { 10 + B, 4, 1 },                                            /* chop 5 repeats */
         { 10 + 3 * B, 1, 1 }, { 10 + 3 * B, 9, 1 },                  /* arp 5 2 10, press order */
         { 10 + 6 * B, J_L8, 1 }, { 10 + 6 * B + 5, J_L8, 0 },        /* 1/8, latched: 5 2 10 -> 4 1 1 (key 9 wraps) */
-        { 10 + 9 * B, J_UP, 1 },                                     /* up */
-        { 10 + 11 * B, J_DOWN, 1 },                                  /* down (the last pressed wins) */
-        { 10 + 12 * B, J_L16T, 1 }, { 10 + 12 * B + 3, J_L16T, 0 },  /* 16t replaces 1/8 */
-        { 10 + 12 * B + 50, J_L16T, 1 }, { 10 + 12 * B + 53, J_L16T, 0 },   /* 16t again: off, 1/16 */
+        { 10 + 9 * B, J_UP, 1 }, { 10 + 9 * B + 4, J_UP, 0 },        /* up, tapped: it stays (0.24) */
+        { 10 + 11 * B, J_DOWN, 1 },                                  /* down replaces it, held */
+        { 10 + 12 * B, J_L4T, 1 }, { 10 + 12 * B + 3, J_L4T, 0 },    /* 4t replaces 1/8 (0.24: 16t gone) */
+        { 10 + 12 * B + 50, J_L4T, 1 }, { 10 + 12 * B + 53, J_L4T, 0 },     /* 4t again: off, 1/16 */
         { 10 + 13 * B, J_L8T, 1 },                                   /* 8t: 12 a bar */
         { 10 + 15 * B, 1, 0 },                                       /* let go of one */
         { 10 + 17 * B, J_L4T, 1 }, { 10 + 19 * B, J_L4, 1 },         /* 4t, then 1/4 */
-        { 10 + 21 * B, J_L16T, 1 },                                  /* 16t: 24 a bar, the keys reach 16 */
-        { 10 + 24 * B, J_DOWN, 0 }, { 10 + 24 * B, J_UP, 0 },
+        { 10 + 21 * B, J_L8, 1 },                                    /* 1/8: 8 a bar, the keys wrap */
+        { 10 + 23 * B, J_DOWN, 0 },                                  /* let go: down stays */
+        { 10 + 24 * B, J_DOWN, 1 }, { 10 + 24 * B + 2, J_DOWN, 0 },  /* down again: off, press order */
         { 10 + 26 * B, 4, 0 }, { 10 + 26 * B, 9, 0 },                /* no chop: the tape plays on */
-        { 10 + 28 * B, J_L8T, 0 }, { 10 + 28 * B, J_L4T, 0 }, { 10 + 28 * B, J_L4, 0 }, { 10 + 28 * B, J_L16T, 0 },
+        { 10 + 28 * B, J_L8T, 0 }, { 10 + 28 * B, J_L4T, 0 }, { 10 + 28 * B, J_L4, 0 }, { 10 + 28 * B, J_L8, 0 },
         { 10 + 29 * B, -1, 0 },
     };
     const int ns = (int)(sizeof sc / sizeof sc[0]);
@@ -407,7 +459,7 @@ int main(void)
           { "back alone 133.7", 1337, -1, 0, {0}, 1, 0, 6.4, 22.5, 0 },
           { "back in place 8t 133.7", 1337, J_L8T, 0, {0}, 0, 0, 5.4, 15.5, 0 },
           { "back chops 133.7", 1337, -1, 4, {0, 6, 3, 10}, 0, 0, 6.4, 22.5, 0 },
-          { "back chops 16t 133.7", 1337, J_L16T, 5, {7, 1, 12, 4, 9}, 0, 0, 9.4, 40.5, 0 },
+          { "back chops 8t 133.7", 1337, J_L8T, 5, {7, 1, 12, 4, 9}, 0, 0, 9.4, 40.5, 0 },   /* 0.24: 16t gone */
           { "back right after s6", 1225, -1, 0, {0}, 1, 1, 0.4, 14.5, 600 },         /* the ring 40 samples into step 0 */
           { "back right after s6 1/8", 1225, J_L8, 0, {0}, 0, 1, 0.3, 9.5, 600 },
           { "back right after s6, late", 1225, -1, 0, {0}, 1, 1, 0.4, 14.5, 400 },   /* 240 in: a step later */
@@ -517,10 +569,10 @@ int main(void)
     /* monophonic fx: the last pressed wins, letting go returns to the one still held */
     fxk(FX_GATE, 1); fxk(FX_RING, 1); CHECK(S()->fx == FX_RING, "last pressed wins");
     fxk(FX_RING, 0); CHECK(S()->fx == FX_GATE, "back to the one still held");
-    /* the lengths latch (Tim, 0.5): a tap sets one, another replaces it, the same again lets it go; high E is 16t */
-    key(K_SHIFT, 1); key(K_SHIFT, 0); kx(J_L16T, 1);
-    CHECK(S()->mode == 0 && S()->len == LEN_16T, "high E: 16t");
-    kx(J_L16T, 0); CHECK(S()->len == LEN_16T, "let go: still 16t");
+    /* the lengths latch (Tim, 0.5): a tap sets one, another replaces it, the same again lets it go */
+    key(K_SHIFT, 1); key(K_SHIFT, 0); kx(J_L8T, 1);
+    CHECK(S()->mode == 0 && S()->len == LEN_8T, "high C: 8t");
+    kx(J_L8T, 0); CHECK(S()->len == LEN_8T, "let go: still 8t");
     kx(J_L8, 1); kx(J_L8, 0); CHECK(S()->len == LEN_8, "1/8 replaces it");
     key(K_SHIFT, 1); key(K_SHIFT, 0); CHECK(S()->mode == 1 && S()->len == LEN_8, "fx and back: kept");
     kx(J_L8, 1); CHECK(S()->fx == KEY_FX[J_L8], "the same key in fx: an effect"); kx(J_L8, 0);
@@ -571,7 +623,52 @@ int main(void)
     CHECK(key(K_S6, 1) == 1 && S()->on, "s6: on again"); idle(3); CHECK(active, "and the engine with it");
     kx(2, 1); kx(2, 0); key(K_S6, 0); idle(3); CHECK(!S()->on && !active, "a key between: let go on release");
     { op1_input in = { OP1_IN_KEY, K_S6, 1, 0, 0, 0, 0 }; CHECK(tc_input(&in) == 0, "synth mode: stock s6"); in.pressed = 0; tc_input(&in); }
-    printf("keys: %s\n", fails > f0 ? "FAILED" : "s6 juggler and its latch, Shift fx, latching, lengths, leaving the page, Tim's walk-through");
+    /* 0.24 (Tim): Latch, high E in place of 16T. Let go, the chops stay; one pressed with none down starts a new set;
+     * tapped again, off (the chops still down stay till let go). Mine: it stays on over Shift and key 6 till tapped */
+    key(K_S6, 1); key(K_S6, 0);
+    CHECK(kx(J_LATCH, 1) == 1 && lat_on && S()->nchop == 0 && S()->len == LEN_16, "high E: latch on, no length"); kx(J_LATCH, 0);
+    CHECK(lat_on, "its up: still on");
+    kx(2, 1); kx(5, 1); kx(2, 0); kx(5, 0);
+    CHECK(S()->nchop == 2 && S()->chop[0] == 2 && S()->chop[1] == 5, "latched: chops 3 6 stay when let go (%d)", S()->nchop);
+    kx(9, 1); CHECK(S()->nchop == 1 && S()->chop[0] == 9, "a chop with none down: a new set");
+    kx(11, 1); CHECK(S()->nchop == 2 && S()->chop[1] == 11, "another while one is down: added");
+    kx(9, 0); kx(11, 0); CHECK(S()->nchop == 2, "let go: both stay");
+    kx(J_L8, 1); kx(J_L8, 0); kx(J_BACK, 1); CHECK(S()->len == LEN_8 && S()->back && S()->nchop == 2, "a length and Back: the chops stay");
+    kx(J_BACK, 0); CHECK(!S()->back && S()->nchop == 2, "Back let go: off, the chops stay");
+    key(K_SHIFT, 1); key(K_SHIFT, 0); CHECK(S()->mode == 1 && S()->nchop == 2, "fx: the chops play on");
+    kx(J_LATCH, 1); CHECK(lat_on && S()->tracks == 8, "fx: high E is track 4, not latch"); kx(J_LATCH, 0);
+    key(K_SHIFT, 1); key(K_SHIFT, 0); CHECK(S()->mode == 0 && S()->nchop == 2, "back in the juggler: still latched (0.23 let them go)");
+    kx(4, 1); CHECK(S()->nchop == 1 && S()->chop[0] == 4, "and a new set");
+    kx(J_LATCH, 1); kx(J_LATCH, 0); CHECK(!lat_on && S()->nchop == 1, "latch off: the chop still down stays");
+    kx(4, 0); CHECK(S()->nchop == 0, "and goes when let go");
+    kx(J_LATCH, 1); kx(J_LATCH, 0); kx(3, 1); kx(3, 0); CHECK(lat_on && S()->nchop == 1, "latched: chop 4");
+    kx(J_LATCH, 1); kx(J_LATCH, 0); CHECK(!lat_on && S()->nchop == 0, "latch off: the latched chops up let go (%d)", S()->nchop);
+    kx(J_LATCH, 1); kx(J_LATCH, 0); kx(7, 1); kx(7, 0);
+    CHECK(key(K_S6, 1) == 1 && !S()->on && lat_on, "key 6 off: latch kept"); key(K_S6, 0);
+    key(K_S6, 1); key(K_S6, 0); CHECK(S()->on && S()->nchop == 0 && lat_on, "key 6 again: no chops, latch still on");
+    kx(J_LATCH, 1); kx(J_LATCH, 0); CHECK(!lat_on, "latch off"); key(K_S6, 1); key(K_S6, 0);
+    /* 0.24 (Tim): Up and Down latch as the lengths do: tapped, it stays; again, off; the other replaces it; key 6 off
+     * clears it */
+    key(K_S6, 1); key(K_S6, 0);
+    kx(J_UP, 1); CHECK(S()->order == 1, "up: on"); kx(J_UP, 0); CHECK(S()->order == 1, "up let go: still on");
+    idle(3); draw(); CHECK(tc_view.arrow == 1 && strcmp(tc_label, "chop 1/16 up") == 0, "up let go: the arrow right (%s)", tc_label);
+    kx(J_UP, 1); kx(J_UP, 0); CHECK(S()->order == 0, "up again: off, the press order");
+    idle(3); draw(); CHECK(tc_view.arrow == 0, "the arrow down");
+    kx(J_UP, 1); kx(J_UP, 0); kx(J_DOWN, 1); CHECK(S()->order == 2, "up on, then down: down replaces it"); kx(J_DOWN, 0);
+    CHECK(S()->order == 2, "down let go: still on");
+    kx(J_UP, 1); kx(J_DOWN, 1); CHECK(S()->order == 2, "up, then down while up is down: down"); kx(J_UP, 0); kx(J_DOWN, 0);
+    CHECK(S()->order == 2, "both let go: down");
+    kx(J_DOWN, 1); kx(J_DOWN, 0); CHECK(S()->order == 0, "down again: off");
+    kx(J_DOWN, 1); kx(J_DOWN, 0); kx(J_L8, 1); kx(J_L8, 0); kx(4, 1); kx(4, 0);
+    CHECK(S()->order == 2 && S()->len == LEN_8 && S()->nchop == 0, "down, a length, a chop let go: down and 1/8 stay");
+    key(K_SHIFT, 1); key(K_SHIFT, 0); kx(J_UP, 1);
+    CHECK(S()->mode == 1 && S()->order == 2 && (S()->tracks & 1), "fx: high C# is track 1, not Up; down kept"); kx(J_UP, 0);
+    key(K_SHIFT, 1); key(K_SHIFT, 0); CHECK(S()->mode == 0 && S()->order == 2, "back in the juggler: still down");
+    key(K_S6, 1); key(K_S6, 0); CHECK(!S()->on && S()->order == 0, "key 6 off: cleared");
+    key(K_S6, 1); kx(J_UP, 1); kx(J_UP, 0); CHECK(S()->on && S()->order == 1, "key 6 held: up");
+    key(K_S6, 0); CHECK(!S()->on && S()->order == 0, "key 6 let go: cleared");
+    key(K_S6, 1); key(K_S6, 0); CHECK(S()->order == 0 && S()->len == LEN_16, "on again: the press order, 1/16"); key(K_S6, 1); key(K_S6, 0);
+    printf("keys: %s\n", fails > f0 ? "FAILED" : "s6 juggler and its latch, Shift fx, latching, lengths, leaving the page, Tim's walk-through, Latch, Up / Down latched");
 
     /* ---- the effects: a test tone through each, tape stopped (FX need no tape) ---- */
     f0 = fails;
@@ -579,7 +676,7 @@ int main(void)
     { op1_beat_t *bt = host_beat(); bt->len = 22050 << 14; bt->next = 0; }
     static int16_t echo_mem[120 * 1024]; tc_echo.ptr = echo_mem; tc_echo.size = sizeof echo_mem;
     for (int f = 0; f < FX_N; f++) {
-        if (key_of(f) < 0) continue;                  /* pump: no key since 0.17 */
+        if (!fx_keyed(f)) continue;
         idle(20);
         key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(f, 1);
         double diff = 0, energy = 0; int ph = 0;
@@ -665,18 +762,6 @@ int main(void)
           r[pass] = 10 * log10((pass ? e[2] : e[0]) / (e[1] + 1));
       }
       CHECK(r[0] > 20 && r[1] > 20, "pitch: -12 puts 500 Hz %.0f dB over 1 kHz, +12 2 kHz %.0f dB over", r[0], r[1]); }
-    /* 6/8, full: a beat's 16ths (hits 100 samples in) come out at 0, 1/3, 2/3 of the beat, the 4th left out, nothing heard twice */
-    { kv[FX_SIX] = 4; key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(FX_SIX, 1); idle(8);
-      op1_beat_t *bt = host_beat(); bt->next = 17;                  /* the beat clock moves: this block starts a beat */
-      const int L = 22050; int hits[16], nh = 0, bad = 0; long n = 0;
-      for (int blk = 0; blk < 2 * L / 64 + 1; blk++) {
-          for (int i = 0; i < 64; i++) { const long t = n + i, r = t % L; host_out_l[i] = host_out_r[i] = (r == 100 || r == 5612 || r == 11125 || r == 16637) ? 20000 : 0; }
-          host_pos_q6 += 64 << 6; tc_block();
-          for (int i = 0; i < 64; i++, n++) if (abs(host_out_l[i]) > 1000) { if (nh < 16) hits[nh] = (int)(n % L); nh++; } else if (host_out_l[i]) bad++;
-      }
-      CHECK(nh == 6 && hits[0] == 100 && hits[1] == 100 + 7349 && hits[2] == 100 + 2 * 7349 + 1 && hits[3] == 100 && bad == 0,
-            "6/8: %d hits at %d %d %d (want 6: 100 7449 14799; a slot is 5512 + 1837), %d stray", nh, nh > 0 ? hits[0] : -1, nh > 1 ? hits[1] : -1, nh > 2 ? hits[2] : -1, bad);
-      fxk(FX_SIX, 0); key(K_S6, 0); idle(20); kv[FX_SIX] = KN_D[FX_SIX]; }
     /* bounce, 1 bar: the hit comes back a beat on, each gap 3/4 of the last and quieter, rings on after the key, done in a bar */
     { key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(FX_BOUNCE, 1);
       long n = 0, at[32]; int amp[32], nb = 0;
@@ -765,12 +850,12 @@ int main(void)
       CHECK(e0 == 30000 && fall > 70 && fall < 100, "ring: the envelope caught %d, fell to 1/e in %d blocks", (int)e0, fall);
       fxk(FX_RING, 0); key(K_S6, 0); idle(20); }
     /* ghost: rings on after the key (s6 held), dies away (about 4 s to -60 dB); 0.23: its memory its own, not the pool's */
-    { CHECK(sx_mem() && bo_mem() && (uint8_t *)sx_mem() >= (uint8_t *)tc_echo.ptr + 4 * echo_cap() && (uint8_t *)sx_mem() + 4 * BX_N <= (uint8_t *)bo_mem()
+    { CHECK(lp_mem() && bo_mem() && (uint8_t *)lp_mem() >= (uint8_t *)tc_echo.ptr + 4 * echo_cap() && (uint8_t *)lp_mem() + 4 * LP_ROWS <= (uint8_t *)bo_mem()
             && (uint8_t *)bo_mem() + 4 * BX_N <= (uint8_t *)tc_echo.ptr + tc_echo.size && sizeof gh_buf == GH_BYTES && GH_BYTES >= GH_LEN * 2
             && !((uintptr_t)gh_buf & 31) && !((uintptr_t)gh.ws & 31) && GH_APO[1] == GH_AP[0] && GH_APO[2] == GH_APO[1] + GH_AP[1]
             && GH_LNO[0] == GH_APO[2] + GH_AP[2] && GH_LNO[1] == GH_LNO[0] + GH_N[0] + GH_MOD && GH_LNO[2] == GH_LNO[1] + GH_N[1] + GH_MOD
             && GH_LNO[3] == GH_LNO[2] + GH_N[2] + GH_MOD && GH_LNO[3] + GH_N[3] + GH_MOD == GH_LEN,
-            "throw, then 6/8, then bounce at the pool's end (0.23: each its own); ghost's own %u bytes, its rows on cache lines", (unsigned)sizeof gh_buf);
+            "throw, then Record's loop (0.24, 6/8's before), then bounce at the pool's end; ghost's own %u bytes, its rows on cache lines", (unsigned)sizeof gh_buf);
       key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(FX_GHOST, 1);
       double e[3] = { 0 }; int ph = 0;
       for (int blk = 0; blk < 1400; blk++) {
@@ -870,6 +955,35 @@ int main(void)
     kx(20, 0); kx(22, 0); fxk(FX_GATE, 0); key(K_S6, 0); idle(10);
     CHECK(host_vol[2] == 123, "track 3 given back: %d", host_vol[2]);
     CHECK(host_vol[0] != 20000, "track 1: the knob's turn is kept, not overwritten (%d)", host_vol[0]);
+    /* 0.24 (Tim): gate's manual, a mute while held (the slot's fade its edge): the whole mix, or the tracks held */
+    { const int16_t keep[4] = { host_vol[0], host_vol[1], host_vol[2], host_vol[3] };
+      for (int t = 0; t < 4; t++) host_vol[t] = 20000;
+      kv[FX_GATE] = 0; key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(FX_GATE, 1);
+      int mute_n = 0, first = 0, dry = 1, vols = 1;
+      for (int blk = 0; blk < 60; blk++) {
+          if (blk == 40) fxk(FX_GATE, 0);
+          for (int i = 0; i < 64; i++) host_out_l[i] = host_out_r[i] = 1000;
+          host_pos_q6 += 64 << 6; tc_block();
+          int z = 1, d = 1; for (int i = 0; i < 64; i++) { if (host_out_l[i] || host_out_r[i]) z = 0; if (host_out_l[i] != 1000) d = 0; }
+          if (blk >= 1 && blk <= 3) first += host_out_l[0] > 0 && host_out_l[0] < 1000 && host_out_l[0] == 1000 - 250 * blk;   /* faded over */
+                                                       /* 4 blocks, the slot's fade (every effect's since 0.23), not cut */
+          if (blk >= 5 && blk < 40) mute_n += z;
+          if (blk >= 46) dry &= d;
+          for (int t = 0; t < 4; t++) if (host_vol[t] != 20000) vols = 0;
+      }
+      CHECK(first == 3 && mute_n == 35 && dry && vols, "gate manual: faded out over 4 blocks (%d of 3), silent while held (%d of 35), dry after (%d), the tracks left alone (%d)", first, mute_n, dry, vols);
+      kx(20, 1); kx(22, 1); fxk(FX_GATE, 1); int master = 1;
+      for (int blk = 0; blk < 40; blk++) {
+          for (int i = 0; i < 64; i++) host_out_l[i] = host_out_r[i] = 1000;
+          host_pos_q6 += 64 << 6; tc_block();
+          for (int i = 0; i < 64; i++) if (host_out_l[i] != 1000) master = 0;
+      }
+      CHECK(master && host_vol[0] == 0 && host_vol[2] == 0 && host_vol[1] == 20000 && host_vol[3] == 20000,
+            "gate manual on tracks 1 3: muted (%d %d), 2 and 4 untouched, master dry %d", host_vol[0], host_vol[2], master);
+      fxk(FX_GATE, 0); kx(20, 0); kx(22, 0); idle(10);
+      CHECK(host_vol[0] == 20000 && host_vol[2] == 20000 && !vol_ours, "gate manual let go: the tracks back (%d %d)", host_vol[0], host_vol[2]);
+      key(K_S6, 0); idle(10); kv[FX_GATE] = KN_D[FX_GATE];
+      for (int t = 0; t < 4; t++) host_vol[t] = keep[t]; }
     /* a non-level effect with track keys: on the master, said so */
     key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); kx(21, 1); fxk(FX_RING, 1); draw();
     CHECK(strcmp(tc_label, "fx ring  1.0 khz") == 0 && tc_view.trk == 0, "label %s, the bar (a master effect) %d", tc_label, tc_view.trk);
@@ -930,15 +1044,18 @@ int main(void)
       CHECK(host_vol[0] == 20000 && host_vol[1] == 20000 && host_vol[2] == 20000 && host_vol[3] == 9000 && !vol_ours,
             "fade per track: volumes given back %d %d %d %d", host_vol[0], host_vol[1], host_vol[2], host_vol[3]);
       key(K_S6, 0); idle(10); }
-    /* 96 KB: throw, but no room for 6/8 and bounce; then no buffer at all: nothing breaks, the label says so, and ghost
-     * (its own memory, 0.23) still rings */
+    /* 96 KB: throw, but no room for Record's loop and bounce; then no buffer at all: nothing breaks, the label says so,
+     * and ghost (its own memory, 0.23) still rings */
     tc_echo.size = 96 * 1024; gh_init = 0;
-    for (int f = FX_SIX; f <= FX_BOUNCE; f += FX_BOUNCE - FX_SIX) {
+    { const int f = FX_BOUNCE;
         key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(f, 1); draw();
         char want[32]; snprintf(want, sizeof want, "fx %s  no memory", FX_NAME[f]);
-        CHECK(strcmp(tc_label, want) == 0 && !sx_mem() && !bo_mem(), "label %s", tc_label);
+        CHECK(strcmp(tc_label, want) == 0 && !lp_mem() && !bo_mem(), "label %s", tc_label);
         for (int i = 0; i < 64; i++) host_out_l[i] = host_out_r[i] = 5000;
-        idle(50); CHECK(host_out_l[0] == 5000, "%s without memory: dry", FX_NAME[f]); fxk(f, 0); key(K_S6, 0); idle(10);
+        idle(50); CHECK(host_out_l[0] == 5000, "%s without memory: dry", FX_NAME[f]); fxk(f, 0);
+        fxk(FX_REC, 1); idle(4); draw();                            /* 0.24: Record without memory: no loop, the fist as it was */
+        CHECK(strcmp(tc_label, "fx  no memory") == 0 && !tc_view.inv && !tc_view.bars && !lp_keys, "record, no memory: %s", tc_label);
+        fxk(FX_REC, 0); key(K_S6, 0); idle(10);
     }
     tc_echo.ptr = 0; tc_echo.size = 0;
     key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(FX_GHOST, 1); draw();
@@ -948,7 +1065,7 @@ int main(void)
     CHECK(strcmp(tc_label, "fx echo  no memory") == 0, "label %s", tc_label);
     for (int i = 0; i < 64; i++) host_out_l[i] = host_out_r[i] = 5000;
     idle(50); fxk(FX_THROW, 0); key(K_S6, 0); idle(10);
-    printf("effects: %s\n", fails > f0 ? "FAILED" : "all 20 keys change the sound (formant new, pump has none), dry after s6, grit, filter, pitch, 6/8, bounce, close and back, ring follows, ghost rings on, tracks given back, sway and fade per track, too slow clears, no memory (ghost has its own)");
+    printf("effects: %s\n", fails > f0 ? "FAILED" : "all 19 effects change the sound (pump has none), dry after s6, grit, filter, pitch, bounce, close and back, ring follows, ghost rings on, tracks given back, sway and fade per track, too slow clears, no memory (ghost has its own)");
 
     /* ---- the orange knob (FX mode): each effect's own setting ---- */
     f0 = fails; transport = OP1_TAPE_STOPPED;
@@ -968,11 +1085,12 @@ int main(void)
     knob(3, -24 * 1024); idle(2); draw(); CHECK(strcmp(tc_label, "fx ring  2.1 khz") == 0, "an octave up: label %s", tc_label);
     CHECK(key(K_ORANGE_PUSH, 1) == 1 && kv[FX_RING] == 36 && key(K_ORANGE_PUSH, 0) == 1, "push orange: back to the default");
     draw(); CHECK(strcmp(tc_label, "fx ring  1.0 khz") == 0, "just pushed: the value shows (%s)", tc_label);
-    idle(KN_SHOW + 5); draw(); CHECK(strcmp(tc_label, "fx ring  1.0 khz") == 0, "at the default, a while on: the value still shows (0.18) (%s)", tc_label);
-    fxk(FX_RING, 0); knob(3, 1024); draw();
-    CHECK(kv[FX_RING] == 37 && strcmp(tc_label, "fx ring  1.1 khz") == 0, "nothing held: orange sets the last one (%s)", tc_label);
-    idle(KN_SHOW + 5); draw(); CHECK(strcmp(tc_label, "fx") == 0, "nothing held, a while on: fx (%s)", tc_label);
-    fxk(FX_RING, 1); draw(); CHECK(strcmp(tc_label, "fx ring  1.1 khz") == 0, "moved from its default: it shows (%s)", tc_label);
+    idle(1039); draw(); CHECK(strcmp(tc_label, "fx ring  1.0 khz") == 0, "at the default, a while on: the value still shows (0.18) (%s)", tc_label);
+    fxk(FX_RING, 0); knob(3, 1024); draw();                       /* 0.24 (Tim): nothing held, orange is the loop's length */
+    CHECK(kv[FX_RING] == 36 && kv[FX_REC] == 3 && strcmp(tc_label, "fx") == 0, "nothing held: orange the length, not ring (%d, %s)", kv[FX_REC], tc_label);
+    CHECK(key(K_ORANGE_PUSH, 1) == 1 && key(K_ORANGE_PUSH, 0) == 1 && kv[FX_REC] == KN_D[FX_REC] && kv[FX_RING] == 36, "nothing held, a push: 2 bars");
+    idle(1039); draw(); CHECK(strcmp(tc_label, "fx") == 0, "nothing held, a while on: fx (%s)", tc_label);
+    fxk(FX_RING, 1); knob(3, 1024); draw(); CHECK(kv[FX_RING] == 37 && strcmp(tc_label, "fx ring  1.1 khz") == 0, "held again: orange its own (%s)", tc_label);
     fx_slow = 1u << FX_RING; slow_kc = 131; draw(); CHECK(strcmp(tc_label, "fx ring  too slow") == 0, "a warning takes the value's place (%s)", tc_label); fx_slow = 0;
     fxk(FX_RING, 0); fxk(FX_FILTER, 1); knob(3, -9 * 1024); draw();
     CHECK(kv[FX_FILTER] == 0 && kv[FX_RING] == 37 && strcmp(tc_label, "fx filter  lp 44 hz") == 0, "another effect: its own (%s)", tc_label);
@@ -983,10 +1101,20 @@ int main(void)
     fxk(FX_FILTER, 0); fxk(FX_PITCH, 1); knob(3, 1024); draw(); CHECK(strcmp(tc_label, "fx pitch  -11") == 0, "pitch: clockwise is up (%s)", tc_label);
     knob(3, 11 * 1024); draw(); CHECK(strcmp(tc_label, "fx pitch  +1") == 0, "pitch: no 0, -1 then +1 (%s)", tc_label);
     key(K_ORANGE_PUSH, 1); key(K_ORANGE_PUSH, 0); draw(); CHECK(kv[FX_PITCH] == 0 && strcmp(tc_label, "fx pitch  -12") == 0, "pitch: push, -12 (%s)", tc_label);
-    fxk(FX_PITCH, 0); fxk(FX_SIX, 1); knob(3, -2 * 1024); draw(); CHECK(strcmp(tc_label, "fx 6/8  50 %") == 0, "6/8: half way (%s)", tc_label);
-    fxk(FX_SIX, 0); fxk(FX_BOUNCE, 1); knob(3, 2 * 1024); draw(); CHECK(strcmp(tc_label, "fx bounce  4 bars") == 0, "bounce: 4 bars (%s)", tc_label);
+    fxk(FX_PITCH, 0); fxk(FX_GATE, 1); knob(3, -5 * 1024); draw();   /* 0.24 (Tim): gate's manual, left of 1/32 */
+    CHECK(kv[FX_GATE] == 0 && strcmp(tc_label, "fx gate  manual") == 0, "gate: manual at the left (%s)", tc_label);
+    knob(3, 1024); draw(); CHECK(strcmp(tc_label, "fx gate  1/32") == 0, "gate: then 1/32 (%s)", tc_label);
+    knob(3, 1024); draw(); CHECK(kv[FX_GATE] == KN_D[FX_GATE] && strcmp(tc_label, "fx gate  1/16") == 0, "gate: 1/16 the default still (%s)", tc_label);
+    fxk(FX_REC, 1); knob(3, 5 * 1024); draw();                    /* Record pressed after gate: orange is gate's (Tim: Record has none) */
+    CHECK(kv[FX_REC] == KN_D[FX_REC] && kv[FX_GATE] == 4 && strcmp(tc_label, "fx gate  1/4") == 0, "record pressed after gate: orange still gate's (%d, %s)", kv[FX_REC], tc_label);
+    fxk(FX_GATE, 0); knob(3, 1024); draw();
+    CHECK(kv[FX_REC] == KN_D[FX_REC] && kn_fx < 0 && strcmp(tc_label, "fx") == 0, "gate let go, record held alone: orange does nothing, nothing named (%s)", tc_label);
+    CHECK(key(K_ORANGE_PUSH, 1) == 1 && key(K_ORANGE_PUSH, 0) == 1 && kv[FX_REC] == KN_D[FX_REC], "record alone, a push: nothing");
+    fxk(FX_REC, 0); knob(3, -9 * 1024); CHECK(kv[FX_REC] == 0, "record let go: orange the length, off at the bottom (%d)", kv[FX_REC]);
+    key(K_ORANGE_PUSH, 1); key(K_ORANGE_PUSH, 0); CHECK(kv[FX_REC] == KN_D[FX_REC] && KN_D[FX_REC] == 2 && KN_N[FX_REC] == 5, "a push, 2 bars");
+    fxk(FX_BOUNCE, 1); knob(3, 2 * 1024); draw(); CHECK(strcmp(tc_label, "fx bounce  4 bars") == 0, "bounce: 4 bars (%s)", tc_label);
     fxk(FX_BOUNCE, 0); fxk(FX_CRUNCH, 1); knob(3, 1024); draw(); CHECK(strcmp(tc_label, "fx crunch  +18 db") == 0, "crunch: how hard (%s)", tc_label);
-    fxk(FX_CRUNCH, 0); kv[FX_SIX] = KN_D[FX_SIX]; kv[FX_BOUNCE] = KN_D[FX_BOUNCE]; kv[FX_CRUNCH] = KN_D[FX_CRUNCH]; kv[FX_FILTER] = 0;
+    fxk(FX_CRUNCH, 0); kv[FX_GATE] = KN_D[FX_GATE]; kv[FX_BOUNCE] = KN_D[FX_BOUNCE]; kv[FX_CRUNCH] = KN_D[FX_CRUNCH]; kv[FX_FILTER] = 0;
     key(K_S6, 0); idle(5);
     key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0);
     CHECK(kv[FX_RING] == 37 && kv[FX_FILTER] == 0, "s6 again: the settings are kept");
@@ -996,7 +1124,7 @@ int main(void)
     /* every step of every effect: bounded (the sanitizers), not silent, dry after s6 */
     { int ph = 0, worst_f = -1, worst_k = -1;
       for (int f = 0; f < FX_N; f++) for (int k = 0; k < KN_N[f]; k++) {
-          if (key_of(f) < 0) continue;                /* pump: no key since 0.17 */
+          if (!fx_keyed(f)) continue;
           kv[f] = (uint8_t)k; key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(f, 1);
           double e = 0;
           const int nb = fx_level(f) ? 420 : 90;      /* a gate at 1/4 is off for a beat: measure past it */
@@ -1005,7 +1133,8 @@ int main(void)
               host_pos_q6 += 64 << 6; tc_block();
               if (b >= 30) for (int i = 0; i < 64; i++) e += fabs((double)host_out_l[i]);
           }
-          if (e < 1e5 && worst_f < 0) { worst_f = f; worst_k = k; }
+          if (f == FX_GATE && !k) CHECK(e < (nb - 30) * 64, "gate manual: a mute while held (%.0f: under an LSB a sample)", e);   /* 0.24 */
+          else if (e < 1e5 && worst_f < 0) { worst_f = f; worst_k = k; }
           if (getenv("TC_VERBOSE") && e < 1e6) printf("  %s step %d: %.0f\n", FX_NAME[f], k, e);
           fxk(f, 0); key(K_S6, 0);
           for (int b = 0; b < 40; b++) { for (int i = 0; i < 64; i++) host_out_l[i] = host_out_r[i] = (int16_t)(i * 100); host_pos_q6 += 64 << 6; tc_block(); }
@@ -1136,7 +1265,7 @@ int main(void)
     /* every pair, both orders: both run, the older first; s6 up: dry, both slots free, tracks, pans, tails, wipes done */
     { int ph = 0, bad = 0, pairs = 0; char what[128] = "";
       for (int a = 0; a < FX_N; a++) for (int b = 0; b < FX_N; b++) {
-          if (a == b || key_of(a) < 0 || key_of(b) < 0) continue;
+          if (a == b || !fx_keyed(a) || !fx_keyed(b)) continue;
           key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(a, 1);
           mix_blocks(20, &ph); fxk(b, 1); mix_blocks(60, &ph);
           const int both = S()->fx == b && S()->fx2 == a && fx_running(a) && fx_running(b) && sl[sl_first].f == a && sl[sl_first ^ 1].f == b;
@@ -1148,7 +1277,7 @@ int main(void)
           if (!ok && !bad) snprintf(what, sizeof what, "%s then %s: both %d dry %d vols %d slots %d %d", FX_NAME[a], FX_NAME[b], both, dry, vols, sl[0].f, sl[1].f);
           bad += !ok; pairs++;
       }
-      CHECK(!bad && pairs == 380, "every pair: %d of %d wrong (first: %s)", bad, pairs, what); }
+      CHECK(!bad && pairs == 342, "every pair: %d of %d wrong (first: %s)", bad, pairs, what); }
     /* in series, the older first: crunch then a low filter is not the filter then crunch */
     { static int16_t o[2][64 * 40]; kv[FX_FILTER] = 8;
       for (int r = 0; r < 2; r++) {
@@ -1271,23 +1400,6 @@ int main(void)
       fxk(FX_WOBBLE, 1); mix_blocks(1, &ph);
       CHECK(wp_busy(FX_COMB) && !wp_busy(FX_WOBBLE) && fx_running(FX_WOBBLE), "comb let go, wobble pressed: wobble doesn't wait");
       fxk(FX_WOBBLE, 0); key(K_S6, 0); idle(40); }
-    /* 6/8 and bounce together: each its own buffer, both heard */
-    { static int16_t o[3][64 * 60];
-      for (int r = 0; r < 3; r++) {
-          int ph = 0; fx_reset(); key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0);
-          if (r != 1) fxk(FX_SIX, 1);
-          if (r != 0) fxk(FX_BOUNCE, 1);
-          for (int k = 0; k < 400; k++) {
-              for (int i = 0; i < 64; i++, ph++) host_out_l[i] = host_out_r[i] = k < 200 ? (int16_t)(9000 * sin(ph * 2 * M_PI * (k & 32 ? 440 : 660) / 44100)) : 0;
-              host_pos_q6 += 64 << 6; tc_block();
-              if (k >= 340) memcpy(o[r] + 64 * (k - 340), host_out_l, sizeof host_out_l);
-          }
-          if (r == 2) CHECK(fx_running(FX_SIX) && fx_running(FX_BOUNCE), "6/8 and bounce: both run");
-          fxk(FX_BOUNCE, 0); fxk(FX_SIX, 0); key(K_S6, 0); idle(40);
-      }
-      double d0 = 0, d1 = 0, e = 0;
-      for (int i = 0; i < 64 * 60; i++) { d0 += fabs((double)o[2][i] - o[0][i]); d1 += fabs((double)o[2][i] - o[1][i]); e += fabs((double)o[2][i]); }
-      CHECK(e > 0 && d0 > 0.05 * e && d1 > 0.05 * e, "6/8 and bounce: not 6/8 alone (%.0f), not bounce alone (%.0f), of %.0f", d0, d1, e); }
     /* the pop-up, Tim's B: the newest a little higher, the older's name small and grey under it */
     { key(K_S6, 1); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(FX_TREM, 1); fxk(FX_RING, 1); idle(2); n_lines = n_texts = 0; draw();
       CHECK(strcmp(tc_label, "fx ring  1.0 khz  with trem") == 0, "label %s", tc_label);
@@ -1303,7 +1415,7 @@ int main(void)
       fxk(FX_TREM, 0); idle(2); n_texts = 0; draw();
       CHECK(n_texts == 2 && texts[0].y == NAME_Y && !strcmp(texts[0].s, "ring"), "one again: as before (%d texts)", n_texts);
       fxk(FX_RING, 0); kx(20, 0); key(K_S6, 0); idle(20); }
-    printf("two: %s\n", fails > f0 ? "FAILED" : "every pair both ways (380), in series in press order, a third drops the first, orange the newest's, tracks with the newest and multiplied, given back, too slow newest first, the wipes, 6/8 with bounce, Tim's B");
+    printf("two: %s\n", fails > f0 ? "FAILED" : "every pair both ways (342), in series in press order, a third drops the first, orange the newest's, tracks with the newest and multiplied, given back, too slow newest first, the wipes, Tim's B");
 
     /* ---- 0.15: chop width (Tim: "width it is"), orange in the juggler while chops are held: 32 ticks back, first 50 %; 88
      * on, last 13 %; each step gated in its own time (shut outside, untouched inside past the 1 ms edges). 0.16 (Tim: "width
@@ -1348,10 +1460,321 @@ int main(void)
             "width: no chops, orange not ours %d; %d wrong, %d shut, %d open, %d untouched after", notaken, bad, n_shut, n_open, after);
       CHECK(strcmp(l1, "chop 1/16  first 50 %") == 0 && strcmp(l2, "chop 1/16  last 13 %") == 0 && strcmp(l3, "chop 1/16") == 0,
             "width labels: %s / %s / %s", l1, l2, l3);
-      CHECK(cw == 0, "width: a push, whole (%d)", (int)cw); idle(KN_SHOW + 10); }
+      CHECK(cw == 0, "width: a push, whole (%d)", (int)cw); idle(1044); }
     printf("width: %s\n", fails > f0 ? "FAILED" : "orange while chops are held, not stepped, first and last parts in each step's time, whole on a push, untouched without chops");
 
+    /* ---- 0.24: Record (Tim). Held, the FX keys, track keys and orange's steps go into a loop of 1 to 4 bars (orange,
+     * Record pressed last; 2 to start); it plays them back as if held, yours on top (mine: overdubbed, the two-at-a-time
+     * rule over both). Key 6 starts it empty; it plays on in the juggler and back in FX; key 6 let go clears it ---- */
+    f0 = fails; transport = OP1_TAPE_PLAYING;
+    for (int f = 0; f < FX_N; f++) kv[f] = KN_D[f];
+    for (int t = 0; t < 4; t++) host_vol[t] = 20000;
+    { op1_beat_t *bt = host_beat(); bt->len = 22050 << 14; bt->next = 0; bt->step = 0x100000; bt->follows_tape = 0; }
+    tc_echo.ptr = echo2; tc_echo.size = sizeof echo2; gh_init = 0;
+    { int ph = 0; const int P1 = 4 * 22050 / 64 + 2, P2 = 2 * P1, P3 = 3 * P1;   /* a pass of a 1, 2, 3 bar loop, in blocks */
+      const int FILL = (PY1 - PY0) / 2, IC = segs(IC_PUNCH);
+      key(K_S6, 1); key(K_S6, 0); key(K_SHIFT, 1); key(K_SHIFT, 0);
+      for (int b = 0; b < 20; b++) lblk(&ph);
+      CHECK(S()->on && S()->mode == 1 && active && lp_anch && !lp_wipe && lp_n == 2 && lp_bars == 2 && !lp_keys && lb_dry(),
+            "key 6: the loop runs at once, 2 bars, empty (anch %d n %d bars %d)", lp_anch, lp_n, lp_bars);
+      CHECK(lp_x0 == beat_floor(lp_x0) && lp_pos > 0 && lp_pos < LP_TPB, "it starts on the beat key 6 came on (%d)", lp_pos);
+      /* writing: the fist turned over, the edge in 2 bars, filled red to where it is */
+      lw_n = 0; lp_to(600, &ph); fxk(FX_REC, 1); fxk(FX_GATE, 1);
+      lw_t *w = &lw[lw_n++]; w->fx = FX_GATE; w->tr = 0;
+      lblk(&ph); w->a = lb_a; n_lines = n_texts = 0; draw();
+      { const int q = 2 * FILL + IC + 2; const int32_t G = OP1_Q10(EDGE_GAP), seg = (OP1_Q10(PX1 - IX1) - G) / 2;
+        CHECK(tc_view.inv && tc_view.wr && tc_view.bars == 2 && strcmp(tc_label, "fx gate  1/16") == 0 && lines[FILL].c == c_fx && lines[2 * FILL].c == c_bg
+              && lines[q - 1].x0 == OP1_Q10(PX0) && lines[q - 1].x1 == OP1_Q10(IX1) && lines[q - 1].y0 == OP1_Q10(PY1),
+              "record held: the window orange, the fist black, gate named, the little window's edge (%s)", tc_label);
+        ln_t e[16]; const int ne = edge(e, 16), rs = lp_pos + 1 - lp_wn;
+        CHECK(n_lines == q + 4 + 3 + 4 && ne == 4 && lp_wn > 0 && lp_wn == lp_pos - lb_a + 1 && e[0].c == c_head && e[0].x0 == OP1_Q10(IX1) && e[0].x1 == ex(0, 2, rs)
+              && e[1].c == c_rec && e[1].x0 == ex(0, 2, rs) && e[1].x1 == ex(0, 2, lp_pos + 1) && e[2].c == c_tick && e[2].x1 == OP1_Q10(IX1) + seg
+              && e[3].c == c_tick && e[3].x0 == OP1_Q10(IX1) + seg + G && e[3].x1 == OP1_Q10(IX1) + 2 * seg + G,
+              "the edge: white, then red where this press writes to tick %d, the rest grey (%d lines)", lp_pos, n_lines); }
+      for (int b = 0; b < 200; b++) lblk(&ph);
+      CHECK(lp_wn == lp_pos - w->a + 1, "red: every tick since the press, once (%d, %d)", (int)lp_wn, lp_pos - w->a + 1);
+      w->e = lp_pos; fxk(FX_GATE, 0); lblk(&ph); lblk(&ph); draw();   /* (the next block may share gate's last tick) */
+      CHECK(tc_view.inv && strcmp(tc_label, "fx") == 0 && tc_view.wr, "record alone: nothing named, the fist still turned over (%s)", tc_label);
+      fxk(FX_REC, 0); lblk(&ph); n_lines = 0; draw();
+      { ln_t e[16]; const int ne = edge(e, 16);
+        CHECK(!tc_view.inv && !tc_view.wr && tc_view.bars == 2 && lines[FILL].c == c_fx && ne >= 3 && e[0].c == c_head && e[1].c == c_fx
+              && e[1].x0 == ex(0, 2, w->a / LP_CELL * LP_CELL) && e[1].x1 >= ex(0, 2, w->e - 2 * LP_CELL) && e[1].x1 <= ex(0, 2, w->e + LP_CELL),
+              "let go: the fist again, the edge white, orange where gate is (%d .. %d)", w->a, w->e);
+        lp_to(300, &ph); n_lines = 0; draw(); const int n2 = edge(e, 16);
+        CHECK(n2 == 5 && e[0].c == c_head && e[1].c == c_tick && e[2].c == c_fxd && e[2].x0 == ex(0, 2, w->a / LP_CELL * LP_CELL)
+              && e[2].x1 >= ex(0, 2, w->e - LP_CELL) && e[3].c == c_tick && e[4].c == c_tick, "the next pass: gate ahead, dim orange (%d runs)", n2); }
+      lw_rec(FX_TREM, 2, 3500, 150, &ph);            /* trem on track 2 */
+      lp_to(5800, &ph); CHECK(lw_pass(P2, &ph) == 0, "record: gate, and trem on track 2, play back where they were written; dry elsewhere");
+      CHECK(host_vol[0] == 20000 && host_vol[1] == 20000 && !vol_ours, "trem's track given back between (%d)", host_vol[1]);
+      lw_rec(FX_RING, 0, 2000, 100, &ph);            /* overdub */
+      lp_to(5800, &ph); CHECK(lw_pass(P2, &ph) == 0, "overdub: ring added, gate and trem kept");
+      /* yours override the loop's (Tim): only what you hold plays and shows; let go, the loop's again */
+      lp_to(800, &ph); fxk(FX_WOBBLE, 1); lblk(&ph);
+      CHECK(cur.fx == FX_WOBBLE && cur.fx2 == -1 && fx_running(FX_WOBBLE), "held over the loop's gate: wobble alone (%d %d)", cur.fx, cur.fx2);
+      draw(); CHECK(!strncmp(tc_label, "fx wobble  ", 11) && !strstr(tc_label, "with"), "the screen: wobble only (%s)", tc_label);
+      for (int b = 0; b < 6; b++) lblk(&ph); CHECK(!fx_running(FX_GATE), "the loop's gate faded out");
+      lp_to(1300, &ph); CHECK(cur.fx == FX_WOBBLE && cur.fx2 == -1, "the loop's gate over: wobble alone (%d %d)", cur.fx, cur.fx2);
+      fxk(FX_WOBBLE, 0);
+      lp_to(3600, &ph); fxk(FX_RING, 1); fxk(FX_CRUNCH, 1); lblk(&ph);
+      CHECK(cur.fx == FX_CRUNCH && cur.fx2 == FX_RING, "two held over the loop's trem: those two (%d %d)", cur.fx, cur.fx2);
+      fxk(FX_CRUNCH, 0); fxk(FX_RING, 0); lblk(&ph);
+      CHECK(cur.fx == FX_TREM && cur.fx2 == -1 && cur.tracks == 2, "let go: the loop's trem again, on track 2 (%d, %d)", cur.fx, cur.tracks);
+      /* orange's steps: written while Record is held, played back at their tick */
+      lp_to(4500, &ph); fxk(FX_REC, 1); fxk(FX_FILTER, 1); w = &lw[lw_n++]; w->fx = FX_FILTER; w->tr = 0;
+      for (int b = 0; b < 60; b++) { lblk(&ph); if (!b) w->a = lb_a; }
+      knob(3, -6 * 1024); lblk(&ph); const int32_t tk = lp_pos;
+      for (int b = 0; b < 60; b++) lblk(&ph);
+      w->e = lp_pos; fxk(FX_FILTER, 0);
+      CHECK(kn_fx < 0, "filter let go, Record still held: orange does nothing (Record has none)");
+      fxk(FX_REC, 0);
+      CHECK(kv[FX_FILTER] == KN_D[FX_FILTER] - 6 && ke_cnt(FX_FILTER, 0, 99999) == 2, "orange turned under Record: a step written, after filter's own as it came in (%d, %d)", kv[FX_FILTER], ke_cnt(FX_FILTER, 0, 99999));
+      lp_to(5600, &ph); fxk(FX_FILTER, 1); knob(3, 6 * 1024); lblk(&ph); fxk(FX_FILTER, 0);
+      CHECK(kv[FX_FILTER] == KN_D[FX_FILTER] && ke_cnt(FX_FILTER, 0, 99999) == 2 && kv[FX_REC] == 2, "turned back, Record let go: not written (%d)", ke_cnt(FX_FILTER, 0, 99999));
+      lp_to(5800, &ph); CHECK(lw_pass(P2, &ph) == 0 && kv[FX_FILTER] == KN_D[FX_FILTER] - 6, "filter added, its step played (%d)", kv[FX_FILTER]);
+      fxk(FX_FILTER, 1); knob(3, 6 * 1024); lblk(&ph); fxk(FX_FILTER, 0); lp_to(tk - 30, &ph); CHECK(kv[FX_FILTER] == KN_D[FX_FILTER], "before its step: as you left it (%d)", kv[FX_FILTER]);
+      lp_to(tk + 3, &ph); CHECK(kv[FX_FILTER] == KN_D[FX_FILTER] - 6, "at its step: orange's turn again (%d)", kv[FX_FILTER]);
+      lp_to(tk - 30, &ph); CHECK(kv[FX_FILTER] == KN_D[FX_FILTER], "round again: the loop's first step"); fxk(FX_FILTER, 1); lp_to(tk + 3, &ph);
+      CHECK(kv[FX_FILTER] == KN_D[FX_FILTER] && cur.fx == FX_FILTER && cur.fx2 == -1, "filter held across its step: yours, the loop's step passes it by (%d)", kv[FX_FILTER]);
+      fxk(FX_FILTER, 0);
+      /* lengths (orange, Record pressed last): longer keeps its place; shorter keeps the bars before the cut */
+      lp_to(5000, &ph);                               /* (Tim) nothing held: orange is the length */
+      { const int32_t p0 = lp_pos; knob(3, 1024); lblk(&ph);
+        CHECK(kv[FX_REC] == 3 && lp_n == 3 && lp_bars == 3 && lp_pos > p0 && lp_pos <= p0 + 3 && !lp_wr, "nothing held, orange: 3 bars, in its place (%d to %d)", p0, lp_pos); }
+      kv[FX_FILTER] = KN_D[FX_FILTER];
+      lp_to(6200, &ph); CHECK(lw_pass(P3, &ph) == 0 && kv[FX_FILTER] == KN_D[FX_FILTER] - 6, "3 bars: the third empty, the rest as it was");
+      n_lines = 0; draw();
+      { ln_t e[64]; const int ne = edge(e, 64); int ok = ne >= 4, orange = 0;
+        for (int k = 0; k < ne - 2; k++) { ok &= e[k].c == c_fx || e[k].c == c_head; orange += e[k].c == c_fx; }
+        CHECK(tc_view.bars == 3 && ok && orange >= 2 && e[ne - 2].c == c_head && e[ne - 2].x0 == ex(2, 3, 2 * LP_BAR) && e[ne - 2].x1 == ex(2, 3, lp_pos + 1)
+              && e[ne - 1].c == c_tick, "the edge in 3: bars 1 and 2 played, orange where they hold effects; the third white to %d, then grey (%d runs)", lp_pos, ne); }
+      lp_to(5500, &ph); knob(3, -2 * 1024); lblk(&ph);
+      CHECK(lp_n == 1 && lp_pos < LP_BAR && !ke_cnt(FX_FILTER, 0, 99999) && !ke_cnt(FX_GATE, LP_BAR, 99999) && !ke_cnt(FX_TREM, 0, 99999),
+            "1 bar: bars 2 and 3 cut, the filter's and trem's steps with them (%d, %d)", lp_pos, (int)ke_n);
+      lw_n = 2; lw[1] = lw[2];                       /* gate and ring were in bar 1; trem and filter in bar 2 */
+      CHECK(lw_pass(P1 + 10, &ph) == 0, "1 bar: gate and ring every bar");
+      knob(3, 1024); lblk(&ph);
+      lp_to(10, &ph); CHECK(lp_n == 2 && lw_pass(P2, &ph) == 0, "2 again: the cut bar empty");
+      knob(3, -5 * 1024); lblk(&ph); lblk(&ph); n_lines = 0; draw();
+      CHECK(kv[FX_REC] == 0 && !lp_n && !tc_view.bars && n_lines == FILL + IC + 5, "off: no loop, the plain edge (%d lines)", n_lines);
+      lw_n = 0; CHECK(lw_pass(P2, &ph) == 0, "off: nothing plays");
+      knob(3, 2 * 1024); lblk(&ph); lblk(&ph);
+      CHECK(lp_n == 2 && lp_bars == 2 && lp_pos < 2 * LP_BAR, "on again, 2 bars (%d)", lp_pos);
+      CHECK(lw_pass(P2, &ph) == 0, "on again: empty");
+      /* orange's steps in tick order: the same effect at a tick replaced in place, the first at a tick found */
+      ke_n = 0; ke_i = 0; ke_put(5, 3, 1); ke_put(5, 3, 2); ke_put(5, 4, 7); ke_put(2, 1, 1); ke_put(9, 3, 3);
+      CHECK(ke_n == 4 && (ke[1] & 127) == 2 && ke_from(0) == 0 && ke_from(3) == 1 && ke_from(5) == 1 && ke_from(6) == 3 && ke_from(10) == 4,
+            "steps: in order, replaced in place, found (%d)", (int)ke_n);
+      ke_cut(5, 9, 100); CHECK(ke_n == 1 && (ke[0] >> 12) == 2, "cut 5 .. 9: both ends go, 2 stays (%d)", (int)ke_n);
+      ke_n = 0; for (int t = 0; t < 100; t += 10) ke_put(t, 3, 1); ke_put(99, 3, 1);
+      ke_cut(90, 110, 100); CHECK(ke_n == 7 && (ke[0] >> 12) == 20 && (ke[6] >> 12) == 80, "cut past the end: 90, 99 and 0 .. 10 go (%d)", (int)ke_n);
+      ke_n = 0; ke_i = 0;
+      /* a step at the loop's first tick: played every pass, also by a block that wraps round (the end and the start) */
+      { int got = 0; ke_n = 0; ke_i = 0; ke_put(0, FX_FILTER, KN_D[FX_FILTER] - 4);
+        for (int p = 0; p < 6; p++) { lp_to(3000, &ph); kv[FX_FILTER] = KN_D[FX_FILTER]; lp_to(100, &ph); got += kv[FX_FILTER] == KN_D[FX_FILTER] - 4; }
+        CHECK(got == 6 && ke_n == 1, "a step at tick 0: played every pass (%d of 6)", got);
+        ke_n = 0; ke_i = 0; kv[FX_FILTER] = KN_D[FX_FILTER]; }
+      /* the juggler: the loop plays on; back in FX it's still there */
+      lw_rec(FX_GATE, 1, 1000, 150, &ph);
+      key(K_SHIFT, 1); key(K_SHIFT, 0);
+      CHECK(S()->mode == 0 && lw_pass(P2, &ph) == 0, "in the juggler: the loop's gate on track 1 plays on");
+      key(K_SHIFT, 1); key(K_SHIFT, 0); CHECK(S()->mode == 1 && lw_pass(P2, &ph) == 0 && lp_n == 2, "back in FX: still there");
+      /* the tape stopped: it waits; played again, bar 1 from that beat */
+      transport = OP1_TAPE_STOPPED; for (int b = 0; b < 50; b++) lblk(&ph);
+      CHECK(!active && !lp_keys && cur.fx < 0, "tape stopped: the loop waits");
+      transport = OP1_TAPE_PLAYING; for (int b = 0; b < 3; b++) lblk(&ph);
+      CHECK(active && lp_pos < LP_TPB + 9 && lw_pass(P2, &ph) == 0, "played again: on its beat, as it was (%d)", lp_pos);
+      /* yours over the loop's: yours alone, on your track keys; let go, the loop's on its own tracks till a track key moves */
+      lp_to(1100, &ph); fxk(FX_TREM, 1); kx(22, 1); lblk(&ph);
+      CHECK(cur.fx == FX_TREM && cur.fx2 == -1 && cur.tracks == 4,
+            "trem, then track 3, over the loop's gate on 1: trem alone on 3 (%d %d, %d)", cur.fx, cur.fx2, cur.tracks);
+      fxk(FX_TREM, 0); lblk(&ph);
+      CHECK(cur.fx == FX_GATE && cur.fx2 == -1 && cur.tracks == 1, "trem let go, track 3 still down: gate on its own track 1 (%d)", cur.tracks);
+      kx(22, 0); lblk(&ph);
+      /* Record over the loop's gate (Tim: pure overwrite): wobble alone there, gate either side */
+      fxk(FX_REC, 1); fxk(FX_WOBBLE, 1); { const int32_t o0 = lp_pos + 3; for (int b = 0; b < 20; b++) lblk(&ph);
+        fxk(FX_WOBBLE, 0); fxk(FX_REC, 0); lp_to(o0 + 10, &ph);
+        CHECK(!(lp_keys >> key_of(FX_GATE) & 1u) && (lp_keys >> key_of(FX_WOBBLE) & 1u) && !(lp_keys >> 20 & 15u),
+              "punched in: wobble alone there, gate and its track gone (%x)", (unsigned)lp_keys);
+        lp_to(1300, &ph); CHECK((lp_keys >> key_of(FX_GATE) & 1u) && (lp_keys >> 20 & 15u) == 1 && !(lp_keys >> key_of(FX_WOBBLE) & 1u),
+              "after it: the loop's gate on track 1 (%x)", (unsigned)lp_keys); }
+      lp_to(3000, &ph);                               /* away from them: key 6 lets go with nothing fading */
+      /* the tape stopped: orange still sets the length; off and on again there clears it, 3 to 1 to 3 cuts the bars */
+      transport = OP1_TAPE_STOPPED; for (int b = 0; b < 20; b++) lblk(&ph);
+      knob(3, -2 * 1024); lblk(&ph); knob(3, 2 * 1024); lblk(&ph);
+      transport = OP1_TAPE_PLAYING; for (int b = 0; b < 3; b++) lblk(&ph);
+      lw_n = 0; CHECK(lp_n == 2 && lw_pass(P2, &ph) == 0, "stopped, off and on again: empty when it plays");
+      knob(3, 1024); lblk(&ph); lw_rec(FX_RING, 0, 7000, 60, &ph); lw_n = 0;
+      transport = OP1_TAPE_STOPPED; for (int b = 0; b < 20; b++) lblk(&ph);
+      knob(3, -2 * 1024); lblk(&ph); knob(3, 2 * 1024); lblk(&ph);
+      transport = OP1_TAPE_PLAYING; for (int b = 0; b < 3; b++) lblk(&ph);
+      CHECK(lp_n == 3 && lw_pass(P3, &ph) == 0, "stopped, 3 to 1 to 3 bars: the cut bar empty when it plays");
+      knob(3, -1024); lblk(&ph);
+      /* a block the tape runs backwards in, at the loop's start, a turn under Record: a stop, no step written */
+      lp_to(2 * LP_BAR - 8, &ph); fxk(FX_REC, 1); fxk(FX_FILTER, 1); lp_to(0, &ph); knob(3, 1024);
+      host_speed = -(64 << 21); lblk(&ph); host_speed = 64 << 21;
+      fxk(FX_FILTER, 0); fxk(FX_REC, 0); for (int b = 0; b < 3; b++) lblk(&ph);
+      { int bad = 0; for (int k = 0; k < ke_n; k++) bad += (int32_t)(ke[k] >> 12) >= 2 * LP_BAR;
+        CHECK(lp_n == 2 && !bad && active, "backwards a block: no step past the loop's end, played again (%d, %d)", (int)ke_n, bad); }
+      ke_n = 0; ke_i = 0; lp_clear(); kv[FX_FILTER] = KN_D[FX_FILTER];
+      /* your turn wins the block it lands in, over a step the loop plays there */
+      { int done = 0, ok = 0; ke_put(3000, FX_FILTER, KN_D[FX_FILTER] - 5);
+        for (int p = 0; p < 8 && !done; p++) {
+            lp_to(2997, &ph); fxk(FX_FILTER, 1); kv[FX_FILTER] = KN_D[FX_FILTER]; knob(3, 1024); lblk(&ph);
+            if (lb_a <= 3000 && lp_pos >= 3000 && lp_pos < 3010) { done = 1; ok = kv[FX_FILTER] == KN_D[FX_FILTER] + 1; }
+            fxk(FX_FILTER, 0);
+        }
+        CHECK(done && ok, "a live turn in the block of a step: yours (%d, %d)", done, kv[FX_FILTER]);
+        lp_to(3200, &ph); ke_n = 0; ke_i = 0; lp_clear(); kv[FX_FILTER] = KN_D[FX_FILTER]; }
+      /* loop keys that come in the same block go in the order they went down: trem, then gate on track 1 */
+      lp_to(2000, &ph); fxk(FX_TREM, 1); lblk(&ph); fxk(FX_GATE, 1); kx(20, 1); lblk(&ph); fxk(FX_REC, 1);
+      { for (int b = 0; b < 40; b++) lblk(&ph);
+        fxk(FX_REC, 0); kx(20, 0); fxk(FX_GATE, 0); fxk(FX_TREM, 0); lp_to(2400, &ph);
+        CHECK(cur.fx == -1, "after: nothing");
+        lp_to(1900, &ph); for (int b = 0; b < 200 && !lp_keys; b++) lblk(&ph);
+        CHECK(cur.fx == FX_GATE && cur.fx2 == FX_TREM && cur.tracks == 1 && cur.tracks2 == 0,
+              "all three at once: gate the newest on track 1, trem on the master, as held (%d %d, %d %d)", cur.fx, cur.fx2, cur.tracks, cur.tracks2);
+        for (int b = 0; b < 10; b++) lblk(&ph); fxk(FX_TREM, 1); lblk(&ph);
+        CHECK(cur.fx == FX_TREM && cur.fx2 == -1, "trem pressed over the loop's gate and trem: yours alone (%d %d)", cur.fx, cur.fx2);
+        fxk(FX_TREM, 0); lp_to(3000, &ph); }
+      /* three recorded together (gate, fade, then trem): the loop plays the last two that went down, as they did */
+      lp_to(2600, &ph); fxk(FX_REC, 1); fxk(FX_GATE, 1); lblk(&ph); fxk(FX_FADE, 1); lblk(&ph); fxk(FX_TREM, 1);
+      for (int b = 0; b < 30; b++) lblk(&ph);
+      CHECK(cur.fx == FX_TREM && cur.fx2 == FX_FADE, "held: trem and fade (%d %d)", cur.fx, cur.fx2);
+      fxk(FX_TREM, 0); fxk(FX_FADE, 0); fxk(FX_GATE, 0); fxk(FX_REC, 0); lblk(&ph);
+      lp_to(2640, &ph); CHECK(cur.fx == FX_TREM && cur.fx2 == FX_FADE && vw_loop, "played back: trem the newest, fade the older (%d %d)", cur.fx, cur.fx2);
+      lp_to(3000, &ph);
+      /* Record and the juggler (Tim): it can't record there; going there, Record stops, held or not */
+      lp_to(3500, &ph); fxk(FX_REC, 1); fxk(FX_TREM, 1); lblk(&ph); CHECK(S()->rec && lp_wr, "recording trem");
+      key(K_SHIFT, 1); key(K_SHIFT, 0); lblk(&ph);
+      CHECK(S()->mode == 0 && !S()->rec && !lp_wr && cur.fx == FX_TREM, "the juggler: Record stops, still held; trem plays on (%d %d)", S()->rec, lp_wr);
+      fxk(FX_TREM, 0); fxk(FX_REC, 0); for (int b = 0; b < 100; b++) lblk(&ph);
+      CHECK(!lp_wr && !S()->rec, "let go there: not latched, nothing written");
+      key(K_SHIFT, 1); key(K_SHIFT, 0); lblk(&ph); CHECK(S()->mode == 1 && !S()->rec && S()->nfk == 0, "back in FX: Record off");
+      lp_to(3600, &ph); CHECK(!lp_at(3600) && !lp_at(3520), "the loop: trem only where Record was held in FX (%x)", (unsigned)lp_at(3600));
+      key(K_SHIFT, 1); key(K_SHIFT, 0); key(K_SHIFT, 1); fxk(FX_REC, 1); fxk(FX_TREM, 1); lblk(&ph);
+      CHECK(S()->mode == 1 && S()->rec && lp_wr, "the juggler, Shift held: FX, recording");
+      key(K_SHIFT, 0); lblk(&ph); CHECK(S()->mode == 0 && !S()->rec && !lp_wr, "Shift let go: the juggler, Record stops");
+      fxk(FX_TREM, 0); fxk(FX_REC, 0); key(K_SHIFT, 1); key(K_SHIFT, 0); lblk(&ph);
+      CHECK(S()->mode == 1 && !S()->rec, "FX again: Record off");
+      /* pure overwrite (Tim): Record held punches in what you hold now, nothing from under it; alone, silence; the steps
+       * under it go, and an effect coming in gets a step of its setting as you hear it */
+      lw_n = 0; lw_rec(FX_RING, 0, 4000, 120, &ph);
+      for (int32_t t = 4066; t < 4100; t++) ke_put(t, FX_RING, (int)(t & 3));   /* a step every tick under the punch */
+      ke_put(4130, FX_RING, 7);                       /* and one after it */
+      { const uint32_t RG = 1u << key_of(FX_RING), WB = 1u << key_of(FX_WOBBLE);
+        lp_to(4060, &ph); kv[FX_RING] = KN_D[FX_RING]; fxk(FX_REC, 1); const int32_t p0 = lp_pos + 2; int qb = 0;
+        for (int b = 0; b < 20; b++) { lblk(&ph); qb += !lp_keys && cur.fx < 0 && lp_wr; }
+        CHECK(qb == 20 && lp_at(p0) == RG, "Record alone: the loop quiet at once, red, nothing cleared yet (%d)", qb);
+        const int32_t p1 = lp_pos - 1; fxk(FX_REC, 0); lblk(&ph);
+        CHECK(lp_at(lw[0].a + 5) == RG && !lp_at(p0) && !lp_at(p1) && lp_at(lw[0].e - 3) == RG && !ke_cnt(FX_RING, p0, p1) && ke_cnt(FX_RING, lw[0].a - 3, lw[0].a) == 1,
+              "Record alone over ring: silence there (%d .. %d), ring either side, its steps under it gone (%d)", p0, p1, ke_cnt(FX_RING, p0, p1));
+        CHECK(ke_i == ke_from(lp_nx), "punched out: the steps go on from the next tick (%d %d)", ke_i, ke_from(lp_nx));
+        lp_to(4140, &ph); CHECK(kv[FX_RING] == 7, "and the loop's next step plays (%d)", kv[FX_RING]);
+        lp_to(4200, &ph); fxk(FX_REC, 1); fxk(FX_WOBBLE, 1); const int32_t q0 = lp_pos + 2; for (int b = 0; b < 8; b++) lblk(&ph);
+        const int32_t q1 = lp_pos - 1; fxk(FX_WOBBLE, 0); fxk(FX_REC, 0);
+        CHECK(lp_at(q0) == WB && lp_at(q1) == WB && ke_cnt(FX_WOBBLE, q0 - 3, q0) == 1, "Record and wobble over ring: wobble alone, from a step of its setting");
+        lp_to(4400, &ph); }
+      /* the tape stopped under Record and played again: bar 1 from there, the effect's step again where it comes in */
+      fxk(FX_REC, 1); fxk(FX_WOBBLE, 1); lblk(&ph); transport = OP1_TAPE_STOPPED; for (int b = 0; b < 20; b++) lblk(&ph);
+      transport = OP1_TAPE_PLAYING; for (int b = 0; b < 4; b++) lblk(&ph);
+      CHECK(lp_wr && lp_pos < LP_TPB + 9 && ke_cnt(FX_WOBBLE, 0, lp_pos) == 1, "stopped and played again under Record: wobble's step at bar 1 (%d)", ke_cnt(FX_WOBBLE, 0, lp_pos));
+      fxk(FX_WOBBLE, 0); fxk(FX_REC, 0); lp_to(4400, &ph);
+      /* Record alone, then orange: Record has no orange (Tim), it records on */
+      lw_n = 0; lw_rec(FX_PHASE, 0, 4800, 60, &ph);
+      { const uint32_t TK = 1u << key_of(FX_PHASE); lp_to(4790, &ph); fxk(FX_REC, 1); for (int b = 0; b < 15; b++) lblk(&ph);
+        CHECK(!lp_keys && lp_wr, "Record alone over phase: quiet");
+        knob(3, 1024); lblk(&ph); CHECK(lp_n == 2 && kv[FX_REC] == 2 && !lp_keys && lp_wr, "orange: nothing, still quiet, the edge red (%d)", kv[FX_REC]);
+        for (int b = 0; b < 10; b++) lblk(&ph); const int32_t q = lp_pos; fxk(FX_REC, 0); lblk(&ph);
+        CHECK(!lp_at(lw[0].a + 2) && !lp_at(q - 2) && !ke_cnt(FX_PHASE, lw[0].a - 3, lw[0].a) && lp_at(lw[0].e - 2) == TK, "let go: phase gone where it was held, its step too, kept after"); }
+      /* tapped at random spots over a held filter (Tim): each tap drops it there */
+      lw_n = 0; lw_rec(FX_FILTER, 0, 5000, 300, &ph);
+      { const uint32_t FL = 1u << key_of(FX_FILTER); int32_t g[3][2];
+        for (int j = 0; j < 3; j++) { lp_to(5100 + 150 * j, &ph); fxk(FX_REC, 1); g[j][0] = lp_pos + 2; for (int b = 0; b < 6; b++) lblk(&ph); g[j][1] = lp_pos - 1; fxk(FX_REC, 0); lblk(&ph); }
+        int ok = 1; for (int j = 0; j < 3; j++) ok &= !lp_at(g[j][0]) && !lp_at(g[j][1]) && lp_at(g[j][1] + 20) == FL;
+        CHECK(ok && lp_at(5050) == FL, "three taps: three gaps in the filter, the rest kept");
+        lp_to(4990, &ph); int bad = 0;
+        for (int b = 0; b < 300; b++) { lblk(&ph); const int32_t t = lp_pos; int gap = 0, edge = 0;
+            for (int j = 0; j < 3; j++) { gap |= t >= g[j][0] + 3 && t <= g[j][1]; edge |= t >= g[j][0] - 4 && t <= g[j][1] + 4; }
+            if (t > lw[0].a + 3 && t < lw[0].e - 3 && !edge) bad += !(lp_keys & FL);
+            if (gap) bad += (lp_keys & FL) != 0; }
+        CHECK(!bad, "played back: the filter off in each gap, on between (%d)", bad);
+        lp_to(5900, &ph); }
+      /* held alone past the loop's end: all of it goes, and nothing old plays while it's cleared */
+      lw_n = 0; lw_rec(FX_WAH, 0, 100, P2 + 20, &ph);
+      fxk(FX_REC, 1); for (int b = 0; b < P2 + 500; b++) lblk(&ph); fxk(FX_REC, 0);
+      { int heard = 0; for (int b = 0; b < 40; b++) { lblk(&ph); heard += lp_keys != 0; }
+        CHECK(!heard && !lp_ezn && !ke_n, "held alone past the loop: all of it gone, nothing old meanwhile (%d)", heard); }
+      lw_n = 0; CHECK(lw_pass(P2, &ph) == 0, "and a pass: empty");
+      /* a punch over orange's steps: they go with what was under it */
+      { const uint8_t f0 = kv[FX_FILTER], o0 = kv_own[FX_FILTER];
+        lp_to(1000, &ph); fxk(FX_REC, 1); fxk(FX_FILTER, 1); for (int b = 0; b < 40; b++) lblk(&ph);
+        knob(3, -3 * 1024); lblk(&ph); const int32_t tq = lp_pos;
+        for (int b = 0; b < 40; b++) lblk(&ph); fxk(FX_FILTER, 0); fxk(FX_REC, 0); lblk(&ph);
+        CHECK(ke_cnt(FX_FILTER, tq - 3, tq) == 1 && ke_cnt(FX_FILTER, 0, 99999) == 2, "filter turned under Record: its step at %d", tq);
+        lp_to(tq - 12, &ph); fxk(FX_REC, 1); fxk(FX_WAH, 1); for (int b = 0; b < 20; b++) lblk(&ph); fxk(FX_WAH, 0); fxk(FX_REC, 0); lblk(&ph);
+        CHECK(!ke_cnt(FX_FILTER, tq - 8, tq + 8) && ke_cnt(FX_FILTER, 0, 99999) == 1 && ke_cnt(FX_WAH, tq - 14, tq - 8) == 1,
+              "wah punched over it: filter's step there gone, its first kept, wah's own");
+        knob(3, -2 * 1024); lblk(&ph); knob(3, 2 * 1024); lblk(&ph); lblk(&ph);
+        CHECK(lp_n == 2 && !ke_n, "off and back: empty, 2 bars");
+        kv[FX_FILTER] = f0; kv_own[FX_FILTER] = o0; }
+      /* Record held, the readout is what you hold (Tim): never the loop's */
+      { lw_n = 0; lw_rec(FX_GATE, 0, 2000, 120, &ph);
+        lp_to(2010, &ph); fxk(FX_REC, 1); fxk(FX_FILTER, 1); int bad = 0, nb = 0;
+        for (int b = 0; b < 40; b++) { lblk(&ph); draw(); nb++; bad += cur.fx != FX_FILTER || cur.fx2 != -1 || vw_loop || strncmp(tc_label, "fx filter", 9); }
+        fxk(FX_WAH, 1); for (int b = 0; b < 10; b++) lblk(&ph); fxk(FX_WAH, 0);
+        for (int b = 0; b < 10; b++) { lblk(&ph); draw(); nb++; bad += cur.fx != FX_FILTER || cur.fx2 != -1 || vw_loop || strncmp(tc_label, "fx filter", 9); }
+        fxk(FX_FILTER, 0);
+        for (int b = 0; b < 10; b++) { lblk(&ph); draw(); nb++; bad += cur.fx != -1 || vw_loop || strcmp(tc_label, "fx"); }
+        fxk(FX_REC, 0); lblk(&ph);
+        CHECK(!bad && nb == 60, "Record held over the loop's gate: only filter, wah gone the block it's let go, then nothing (%d)", bad);
+        knob(3, -2 * 1024); lblk(&ph); knob(3, 2 * 1024); lblk(&ph); CHECK(lp_n == 2 && !ke_n, "off and back: empty"); }
+      /* the edge's map (Tim): what the loop holds, a cell (48 ticks) at a time, as it plays by */
+      { lw_n = 0; lw_rec(FX_WAH, 0, 1000, 200, &ph); lw_rec(FX_WAH, 0, 4000, 100, &ph);
+        lp_to(1150, &ph); fxk(FX_REC, 1); for (int b = 0; b < 40; b++) lblk(&ph); const int32_t g1 = lp_pos; fxk(FX_REC, 0); lp_to(1600, &ph);
+        CHECK(lp_mget(1100) && !lp_mget(1170) && lp_mget(g1 + LP_CELL) && lp_mget(1400) && !lp_mget(1600) && !lp_mget(3900) && lp_mget(4100),
+              "wah written twice, Record tapped alone over the first: the map has both, a gap in the first (to %d)", g1);
+        lp_to(900, &ph); lp_to(1600, &ph); CHECK(lp_mget(1100) && !lp_mget(1170) && lp_mget(1400), "a pass on: the same");
+        knob(3, -1024); lblk(&ph); CHECK(lp_n == 1 && !lp_map[2] && !lp_map[3] && lp_mget(1100), "1 bar: bar 2's cells gone, bar 1's kept");
+        knob(3, 1024); lblk(&ph); CHECK(lp_n == 2 && !lp_mget(4100), "2 again: bar 2 empty");
+        lp_to(LP_BAR + 5, &ph); knob(3, -1024); lblk(&ph); CHECK(lp_n == 1 && lp_pos < 20, "1 bar in bar 2: round to its start (%d)", lp_pos);
+        fxk(FX_REC, 1); fxk(FX_WAH, 1); for (int b = 0; b < 10; b++) lblk(&ph); fxk(FX_WAH, 0); fxk(FX_REC, 0); lp_to(200, &ph);
+        CHECK(lp_mget(0), "wah written there at once: its cell in the map");
+        knob(3, 1024); lblk(&ph);
+        knob(3, -2 * 1024); lblk(&ph); { uint32_t any = 0; for (int k = 0; k < 8; k++) any |= lp_map[k]; CHECK(!any && !lp_n, "off: the map empty"); }
+        knob(3, 2 * 1024); lblk(&ph); CHECK(lp_n == 2, "and 2 bars"); }
+      /* the loop cleared: what it turned goes back to yours */
+      fxk(FX_FILTER, 1); knob(3, -2 * 1024); fxk(FX_FILTER, 0); for (int b = 0; b < 10; b++) lblk(&ph);
+      ke_put(4500, FX_FILTER, KN_D[FX_FILTER] - 7); lp_to(4600, &ph);
+      CHECK(kv[FX_FILTER] == KN_D[FX_FILTER] - 7, "the loop's step: filter turned (%d)", kv[FX_FILTER]);
+      fxk(FX_FILTER, 1); knob(3, 1024); fxk(FX_FILTER, 0); for (int b = 0; b < 10; b++) lblk(&ph);   /* yours again: one up from the loop's */
+      lp_to(4400, &ph); lp_to(4600, &ph); CHECK(kv[FX_FILTER] == KN_D[FX_FILTER] - 7, "the next pass: the loop's step again (%d)", kv[FX_FILTER]);
+      /* key 6 let go: cleared, 2 bars again */
+      knob(3, 1024); lblk(&ph); CHECK(lp_n == 3, "3 bars");
+      key(K_S6, 1); key(K_S6, 0); lblk(&ph);
+      CHECK(!S()->on && kv[FX_REC] == KN_D[FX_REC] && !lp_anch && !lp_bars && !lp_keys && !ke_n, "key 6 let go: the loop gone, 2 bars again");
+      CHECK(kv[FX_FILTER] == KN_D[FX_FILTER] - 6 && !lp_kvd, "and filter back to yours, the last you set (%d)", kv[FX_FILTER]);
+      kv[FX_FILTER] = kv_own[FX_FILTER] = KN_D[FX_FILTER];
+      key(K_S6, 1); key(K_S6, 0); key(K_SHIFT, 1); key(K_SHIFT, 0); lblk(&ph);
+      lw_n = 0; CHECK(lw_pass(P2, &ph) == 0 && lp_n == 2 && lp_bars == 2, "key 6 again: empty, 2 bars");
+      /* a hold of key 6 lets go the same */
+      lw_rec(FX_RING, 0, 300, 40, &ph); key(K_S6, 1); key(K_S6, 0);
+      CHECK(!S()->on, "off"); for (int k = 0; k < 10; k++) lblk(&ph);   /* ring's fade out */
+      key(K_S6, 1); lblk(&ph);
+      lw_n = 0; CHECK(lw_pass(P2, &ph) == 0, "momentary key 6: empty"); key(K_S6, 0); lblk(&ph);
+      CHECK(!S()->on && !lp_anch, "and let go");
+      for (int b = 0; b < 20; b++) lblk(&ph);
+      CHECK(lb_dry() && !vol_ours && host_vol[0] == 20000 && host_vol[1] == 20000, "after: dry, the tracks back");
+      /* the loop's bar 1 is the juggler's, also when a beat falls inside the block key 6 came on in */
+      for (int b = 0; b < 200 && active; b++) lblk(&ph);
+      { op1_beat_t *bt = host_beat(); bt->next = (uint32_t)(30 << 14); }
+      key(K_S6, 1); key(K_S6, 0); for (int b = 0; b < 4; b++) lblk(&ph);
+      CHECK(active && anchored && lp_anch && lp_x0 == bar_a, "a beat 30 samples in: the loop's bar 1 the juggler's (%d)", lp_x0 - bar_a);
+      { op1_beat_t *bt = host_beat(); bt->next = 0; }
+      key(K_S6, 1); key(K_S6, 0); for (int b = 0; b < 200 && active; b++) lblk(&ph); }
+    printf("record: %s\n", fails > f0 ? "FAILED" : "writes, plays back, overdubs, yours on top (a third drops the oldest), orange's steps, longer in place, shorter keeps its bars, off, in the juggler, tape stop, key 6 clears; the fist turned over, the edge");
+
     /* ---- the pop-up (0.18, Tim's design) ---- */
+    tc_echo.ptr = 0; tc_echo.size = 0;                /* no loop: the plain edge (0.24) */
     f0 = fails; transport = OP1_TAPE_PLAYING;
     const int FILL = (PY1 - PY0) / 2, FRAME = 5, ARROW = 7, WBOX = 5;   /* the background rows, the frame and divider */
     n_lines = n_texts = 0; draw(); CHECK(n_lines == 0 && n_texts == 0, "nothing drawn when idle");
@@ -1369,9 +1792,11 @@ int main(void)
         const int32_t x0 = OP1_Q10(LEN_X + 5) + LEN_W[LEN_8T] * 16;
         CHECK(sh->c == c_leak && sh->x0 == x0 + OP1_Q10(11.5) && sh->x1 == x0 + OP1_Q10(3.5) && sh->y0 == sh->y1, "down: the arrow points left (%d .. %d)", sh->x0, sh->x1);
     }
-    kx(J_L16T, 1); idle(3); n_lines = 0; draw();
-    CHECK(strcmp(tc_label, "chop 16t down") == 0 && n_lines == FILL + segs(IC_CHOP) + FRAME + ARROW + WBOX + 25 + 1 + 1, "16t: label %s, %d lines", tc_label, n_lines);
-    kx(J_L16T, 0); kx(J_L8T, 0); kx(J_L8T, 1);                     /* 8t again, over 16t */
+    kx(J_LATCH, 1); idle(3); n_lines = n_texts = 0; draw();       /* 0.24: latch, small and blue, in line with the width box */
+    CHECK(strcmp(tc_label, "chop 8t down") == 0 && tc_view.latch && n_texts == 2 && !strcmp(texts[1].s, "latch") && texts[1].size == 8 && texts[1].align == 2
+          && texts[1].y == LAT_Y && texts[1].x == OP1_Q10(WARN_X) && texts[1].c == c_blue && n_lines == FILL + segs(IC_CHOP) + FRAME + ARROW + WBOX + 13 + 1 + 1,
+          "latch: size 8, blue, right, at %d (%d texts, %d lines)", LAT_Y, n_texts, n_lines);
+    kx(J_LATCH, 0); kx(J_LATCH, 1); kx(J_LATCH, 0); n_texts = 0; draw(); CHECK(!tc_view.latch && n_texts == 1 && S()->nchop == 1, "latch off: gone, the chop still down kept");
     {                                                 /* the width box: the part that plays */
         const int32_t keep_w = cw; cw = -CW_FULL / 4; n_lines = 0; draw();
         const ln_t *f = &lines[FILL + segs(IC_CHOP) + FRAME + ARROW];

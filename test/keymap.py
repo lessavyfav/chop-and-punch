@@ -8,15 +8,16 @@ BLACK_PC = {1, 3, 5, 8, 10}
 # kinds: (dark ink on a white key, light ink on a black key)
 INK = {'chop': ('#4f72e8', '#8fa9ff'), 'len': ('#1d1d1b', '#f0f0ec'), 'hold': ('#364b92', '#9fb3f0'),
        'trk': ('#3d8a3a', '#7fe07b'), 'filt': ('#4f72e8', '#8fa9ff'), 'weird': ('#d9482b', '#ff8a6c'),
-       'time': ('#8656cc', '#c9a3ff'), 'track': ('#1d1d1b', '#f0f0ec')}
+       'time': ('#8656cc', '#c9a3ff'), 'track': ('#1d1d1b', '#f0f0ec'), 'rec': ('#e0203c', '#ff6b80')}
 CHOP = [(str(i + 1), 'chop') for i in range(16)] + [('1/8', 'len'), ('Back', 'hold'), ('1/4', 'len'), ('8T', 'len'),
-        ('Up', 'hold'), ('4T', 'len'), ('Down', 'hold'), ('16T', 'len')]
-CHOP_GROUPS = [(0, 'CHOPS 1–16', 'chop'), (16, 'LENGTHS · BACK · UP · DOWN', 'len')]
-FX = ([(n, 'trk') for n in ('Gate', 'Trem', 'Fade', 'Sway')] +
+        ('Up', 'hold'), ('4T', 'len'), ('Down', 'hold'), ('Latch', 'len')]           # 0.24 (Tim): Latch in place of 16T
+CHOP_GROUPS = [(0, 'CHOPS 1–16', 'chop'), (16, 'LENGTHS · BACK · UP · DOWN · LATCH', 'len')]
+FX = ([('Record', 'rec')] + [(n, 'trk') for n in ('Gate', 'Trem', 'Fade', 'Sway')] +     # 0.24 (Tim): Record on low F, 6/8 gone
       [(n, 'filt') for n in ('Filter', 'Thick', 'Thin', 'Wah', 'Mouth', 'Phase', 'Comb')] +
       [(n, 'weird') for n in ('Wobble', 'Ring', 'Pitch', 'Crunch', 'Grit')] +
-      [(n, 'time') for n in ('6/8', 'Bounce', 'Ghost', 'Echo')] + [('Track %d' % t, 'track') for t in (1, 2, 3, 4)])
-FX_GROUPS = [(0, 'VOLUME / PAN', 'trk'), (4, 'FILTER', 'filt'), (11, 'WEIRD', 'weird'), (16, 'TIME', 'time'), (20, 'TRACKS', 'track')]
+      [(n, 'time') for n in ('Bounce', 'Ghost', 'Echo')] + [('Track %d' % t, 'track') for t in (1, 2, 3, 4)])
+FX_GROUPS = [(0, 'REC', 'rec'), (1, 'VOLUME / PAN', 'trk'), (5, 'FILTER', 'filt'), (12, 'WEIRD', 'weird'), (17, 'TIME', 'time'),
+             (20, 'TRACKS', 'track')]
 
 def svg(kind, label=None):
     keys, groups = (CHOP, CHOP_GROUPS) if kind == 'chop' else (FX, FX_GROUPS)

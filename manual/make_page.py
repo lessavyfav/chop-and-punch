@@ -26,7 +26,7 @@ def deco(h, chips=False):
     """orange the knob as an encoder label (not "an orange bar" or "orange squares"); in the quick start, Shift and T1
     as keys. Only text between tags is touched."""
     def fix(t):
-        t = re.sub(r'\b([Oo]range)\b(?! (?:bar|squares))', lambda m: enc('o', m.group(1)), t)
+        t = re.sub(r'(?<!dim )\b([Oo]range)\b(?! (?:bar|squares|where|is))', lambda m: enc('o', m.group(1)), t)   # (0.24: the loop edge's colours)
         if chips: t = re.sub(r'\bShift\b', chipkey('Shift'), t); t = re.sub(r'\bT1\b', key('T1'), t)
         return t
     return ''.join(p if p.startswith('<') else fix(p) for p in re.split(r'(<[^>]+>)', h))
@@ -69,6 +69,7 @@ def anchor(title): return re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
 def section(title, bl):
     if title == 'Quick start':
         ol = next(b for b in bl if b[0] == 'ol')[1]; tb = next(b for b in bl if b[0] == 'table')
+        lede = ''.join('<p class="lede">%s</p>' % inl(b[1]) for b in bl if b[0] == 'p')   # what it is, before the cards
         cards = []
         for it in ol:
             m = re.match(r'\*\*(.+?)\*\*\s*(.*)', it)
@@ -77,7 +78,7 @@ def section(title, bl):
         g += ''.join('<th>%s</th>' % inl(x) for x in tb[1][1:]) + '</tr></thead><tbody>'
         for r in tb[2]: g += '<tr><th>%s</th>%s</tr>' % (inl(r[0]), ''.join('<td>%s</td>' % inl(c) for c in r[1:]))
         g += '</tbody></table></div>'
-        return ('<section class="hg-quick"><h4 id="quick">Quick start</h4><ol class="qs-steps">%s</ol>%s</section>' % (''.join(cards), g))
+        return ('<section class="hg-quick"><h4 id="quick">Quick start</h4>%s<ol class="qs-steps">%s</ol>%s</section>' % (lede, ''.join(cards), g))
     if title == 'The effects':
         intro, groups, cur = [], [], None
         for b in bl:
@@ -137,7 +138,7 @@ def page():
 
 CW = 65536                                              # chopunch.c CW_FULL
 # each figure's state, for test/render_ui: chop:len,order,width,n,held,play,head,back,nomem / punch:fx,k,tracks,mem
-# (len 0 1/16, 1 1/8, 3 8T; order 0 press, 1 Up, 2 Down; fx: chopunch.c's enum, 4 filter, 6 gate, 15 sway, 16 ghost,
+# (len 0 1/16, 1 1/8, 3 8T; order 0 press, 1 Up, 2 Down; fx: chopunch.c's enum, 4 filter, 6 gate (0.24: k 2 is 1/16), 15 sway, 16 ghost,
 # 19 echo). Mouth is left out: its orange values moved in 0.19 and 0.20.
 SCENES = {
     'tapechop-chop': 'chop:0,0,%d,16,548,5,358,0,0' % (-CW // 4),     # chops 3 6 10, 6 playing, the first 75 %
@@ -150,14 +151,18 @@ SCENES = {
     'tapechop-w-whole': 'chop:0,0,0,16,548,5,358,0,0',
     'tapechop-w-last': 'chop:0,0,%d,16,548,5,358,0,0' % (CW // 2),
     'tapechop-filter': 'punch:4,9,0,1',                                # low pass 1 khz
-    'tapechop-gate': 'punch:6,1,0,1',                                  # no tracks
-    'tapechop-gate-13': 'punch:6,1,5,1',                               # tracks 1 and 3
+    'tapechop-gate': 'punch:6,2,0,1',                                  # no tracks
+    'tapechop-gate-13': 'punch:6,2,5,1',                               # tracks 1 and 3
     'tapechop-sway': 'punch:15,2,10,1',                                # tracks 2 and 4
     'tapechop-none': 'punch:-1,0,0,1',
     'tapechop-nomem': 'punch:19,2,0,0',                                # echo without the pool buffer
     'tapechop-back-nomem': 'chop:0,0,0,16,548,5,358,1,1',
     'tapechop-two': 'two:16,3,20,24,0',                                # 0.22: ghost held, then mouth (orange turns mouth)
-    'tapechop-two-gate': 'two:4,8,6,1,9',                              # filter, then gate on tracks 1 and 4
+    'tapechop-two-gate': 'two:4,8,6,2,9',                              # filter, then gate on tracks 1 and 4
+    # 0.24: Record + Filter at 1.35 bars of 2, writing since 1.05 (red); the loop holds effects at 0.10-0.45, 0.70-1.00,
+    # 1.75-1.92 bars (test/screens_map.py's map-rec; render_ui's LOOP and MAP, in ticks)
+    'tapechop-record': 'LOOP=2,4147,1,1,922;MAP=307-1382,2150-3072,3226-4608,5376-5898|punch:4,9,0,1',
+    'tapechop-latch': 'LATCH=1|chop:0,0,0,16,548,5,358,0,0',          # Latch on: chops 3 6 10
 }
 
 def render(font_path):

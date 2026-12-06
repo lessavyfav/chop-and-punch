@@ -11,7 +11,12 @@ import mockup_ui18 as M
 HERE = os.path.dirname(os.path.abspath(__file__))
 BIN = os.environ.get('TC_RENDER_UI', os.path.join(HERE, 'render_ui'))   # another build of render_ui.c, if set
 def frame(font, scene, S):
-    out = subprocess.run([BIN, scene], capture_output=True, text=True, check=True).stdout.split('FRAME\n', 1)[1]
+    env = dict(os.environ)                           # 'LOOP=..;MAP=..;LATCH=1|scene': render_ui's env for the scene (0.24)
+    if '|' in scene:
+        pre, scene = scene.split('|', 1)
+        for k in ('LOOP', 'MAP', 'LATCH'): env.pop(k, None)
+        env.update(kv.split('=', 1) for kv in pre.split(';') if kv)
+    out = subprocess.run([BIN, scene], capture_output=True, text=True, check=True, env=env).stdout.split('FRAME\n', 1)[1]
     f = M.Frame(font, S); M.tape_sketch(f); d = f.d
     for ln in out.splitlines():
         if ln.startswith('TEXT'):
