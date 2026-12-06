@@ -1,0 +1,96 @@
+--- tapechop-0.19.c	2026-12-05 21:04:37
++++ tapechop/tapechop.c	2026-12-05 20:31:10
+@@ -146,9 +146,20 @@
+ 
+ /* the orange knob (FX mode, Tim 2026-12-05): each effect's own setting, a step a detent. kv[f] is the step (the key
+  * thread writes, the audio and screen read; a byte, so no tearing); KN_D is the default, the sound before 0.9. */
+-static const uint8_t KN_N[FX_N] = { 5, 5, 6, 5, 31, 5, 4, 16, 5, 9, 5, 10, 7, 73, 49, 5, 10, 24, 4, 6, 6 };   /* mouth: random, 5 vowels */
+-static const uint8_t KN_D[FX_N] = { 2, 2, 2, 2, 9, 4, 1, 8, 2, 4, 1, 4, 3, 36, 24, 2, 3, 0, 1, 2, 0 };
+-static volatile uint8_t kv[FX_N] = { 2, 2, 2, 2, 9, 4, 1, 8, 2, 4, 1, 4, 3, 36, 24, 2, 3, 0, 1, 2, 0 };
++#ifndef MOUTH_PROTO
++#define MOUTH_PROTO 1
++#endif
++#if MOUTH_PROTO == 1                                  /* A: the vowel random each step; orange the shift, -12 .. +12 semitones */
++#define MOUTH_N 25
++#define MOUTH_D 12
++#else                                                 /* B: the shift random each step (9 places, 1/4 octave apart, +-1
++                                                      * octave); orange the vowel, oo oh ah eh ee, 8 steps between */
++#define MOUTH_N 33
++#define MOUTH_D 16
++#endif
++static const uint8_t KN_N[FX_N] = { 5, 5, 6, 5, 31, 5, 4, 16, 5, 9, 5, 10, 7, 73, 49, 5, 10, 24, 4, 6, MOUTH_N };
++static const uint8_t KN_D[FX_N] = { 2, 2, 2, 2, 9, 4, 1, 8, 2, 4, 1, 4, 3, 36, 24, 2, 3, 0, 1, 2, MOUTH_D };
++static volatile uint8_t kv[FX_N] = { 2, 2, 2, 2, 9, 4, 1, 8, 2, 4, 1, 4, 3, 36, 24, 2, 3, 0, 1, 2, MOUTH_D };
+ static volatile int8_t kn_fx = -1;                    /* the effect orange sets: the one held, or the last */
+ static volatile uint32_t kn_t = 0x80000000u;          /* blk_count at the last turn or push: the label shows the value */
+ static int32_t kn_acc;                                /* a turn's part of a detent */
+@@ -1257,24 +1268,24 @@
+  * same as the chop length"): each step of the chop length (the one latched, or 1/16), another of the 5 vowels at random.
+  * In the juggler's bars when it has them (material()'s steps exactly), else on the beat clock */
+ static int64_t fm_step; static uint32_t fm_rs = 0x2545F491u; static uint8_t fm_rv;
+-static int mouth_vowel(int32_t Lb, int64_t pos)
++static int mouth_step(int32_t Lb, int64_t pos, int n)   /* each step, another of n at random */
+ {
+     int64_t st;
+     if (active && anchored) { int32_t b0, b1; step_at(x, &b0, &b1); st = b0; }
+     else st = fdiv(pos * LEN_DEN[cur.len], (int64_t)Lb * LEN_NUM[cur.len]);
+     if (fm_snap || st != fm_step) {                   /* a new step (or Mouth just started): a new vowel, never the same */
+         fm_step = st; fm_rs = fm_rs * 1664525u + 1013904223u;
+-        fm_rv = (uint8_t)((fm_rv + 1 + (fm_rs >> 30)) % 5);
++        fm_rv = (uint8_t)((fm_rv + 1 + (uint32_t)(((uint64_t)(fm_rs >> 16) * (uint32_t)(n - 1)) >> 16)) % n);
+     }
+     return fm_rv;
+ }
+-static void formant_run(int v, int fast, int32_t w0)   /* v: the vowel; fast: random's steps */
++static void formant_run(const int32_t *to, const int32_t *tc, int fast, int32_t w0)
+ {
+     const int gl = fast ? 2 : 4;                      /* a turn glides 1/16 of the way a block (90 % in ~50 ms); random's
+                                                       * steps 1/4 (90 % in ~13 ms): steps, without a click */
+     for (int k = 0; k < 3; k++) {
+-        if (fm_snap) { fm_o[k] = FM_O[v][k]; fm_c[k] = FM_C[v][k]; }
+-        else { fm_o[k] += (FM_O[v][k] - fm_o[k]) >> gl; fm_c[k] += (FM_C[v][k] - fm_c[k]) >> gl; }
++        if (fm_snap) { fm_o[k] = to[k]; fm_c[k] = tc[k]; }
++        else { fm_o[k] += (to[k] - fm_o[k]) >> gl; fm_c[k] += (tc[k] - fm_c[k]) >> gl; }
+         fm_f[k] = svf_f((4000 * exp2_q14(fm_o[k])) >> 14);
+     }
+     fm_snap = 0;
+@@ -1367,8 +1378,24 @@
+     vols_release(fx_cur == FX_FADE ? fd_live : 0);   /* fade: tracks just let go glide back */
+     if (fx_cur == FX_CRUNCH) { crunch_run(kv[FX_CRUNCH], wet); fx_t += 64; return; }
+     if (fx_cur == FX_FORMANT) {                       /* orange: 0 random, 1 .. 5 the vowels */
+-        const int k = kv[FX_FORMANT];
+-        formant_run(k ? k - 1 : mouth_vowel(Lb, pos), !k, wet); fx_t += 64; return;
++        const int k = kv[FX_FORMANT]; int32_t to[3], tc[3];
++#if MOUTH_PROTO == 1
++        const int v = mouth_step(Lb, pos, 5); const int32_t sh = (k - 12) * 65536 / 12;
++        for (int j = 0; j < 3; j++) { to[j] = FM_O[v][j] + sh; tc[j] = FM_C[v][j]; }
++#else
++        static const uint8_t ORD[5] = { 4, 3, 0, 1, 2 };   /* oo oh ah eh ee */
++        const int sg = k >> 3, fr = k & 7, a = ORD[sg], b = ORD[sg < 4 ? sg + 1 : 4];
++        const int32_t sh = (mouth_step(Lb, pos, 9) - 4) * 16384;
++        for (int j = 0; j < 3; j++) {
++            to[j] = FM_O[a][j] + (FM_O[b][j] - FM_O[a][j]) * fr / 8 + sh;
++            tc[j] = FM_C[a][j] + (FM_C[b][j] - FM_C[a][j]) * fr / 8;
++        }
++#endif
++        {   /* the level: shifted up it gets quieter, about 3.9 dB an octave (the demo loop, K-weighted): made up */
++            const int32_t g = exp2_q14((int32_t)(((int64_t)sh * 42467) >> 16));
++            for (int j = 0; j < 3; j++) tc[j] = (tc[j] * g) >> 14;
++        }
++        formant_run(to, tc, 1, wet); fx_t += 64; return;
+     }
+     int32_t fq = 0, aux = 0;                           /* once a block: the filter's f, the effect's extra */
+     const int32_t bar = 4 * Lb;
+@@ -1630,7 +1657,11 @@
+     case FX_GHOST: o = put_i(o, k + 1); return put_s(o, " s");
+     case FX_PITCH: if (k < 12) { *o++ = '-'; return put_i(o, 12 - k); } *o++ = '+'; return put_i(o, k - 11);
+     case FX_THROW: return put_s(o, KN_THROW[k]);
+-    case FX_FORMANT: return put_s(o, KN_VOW[k]);
++#if MOUTH_PROTO == 1
++    case FX_FORMANT: (void)KN_VOW; if (k < 12) { *o++ = '-'; return put_i(o, 12 - k); } if (k > 12) *o++ = '+'; return put_i(o, k - 12);
++#else
++    case FX_FORMANT: (void)KN_VOW; return put_s(o, KN_VOW[1 + (const uint8_t[]){ 4, 3, 0, 1, 2 }[(k + 4) >> 3]]);
++#endif
+     }
+     return o;
+ }

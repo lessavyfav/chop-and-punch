@@ -1,0 +1,21 @@
+# built files: they go on the Releases page, not in the repo; only the latest chopunch.knl sits at the root (for co-op)
+build/
+manual/*.pdf
+test/host
+test/host2
+test/host_cpu
+test/host_ghost
+test/host_tc
+test/proto_back
+test/proto_formant
+test/render_back
+test/render_fx
+test/render_ui
+test/render_width
+test/*.dSYM/
+# the demo recordings (14 MB) stay local
+test/demo/
+# the OP-1 firmware's font is never copied here (the renderers read it from your own firmware)
+opfont.svg
+.DS_Store
+__pycache__/

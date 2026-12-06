@@ -1,0 +1,57 @@
+--- tapechop/tapechop.c	2026-12-05 23:28:20
++++ tapechop/tapechop.c	2026-12-05 23:29:30
+@@ -1760,7 +1760,7 @@
+     } else o = put_kn(o, f);
+     *o = 0;
+ }
+-enum { T_LEN, T_WARN, T_NAME, T_VAL, T_N };     /* the text slots */
++enum { T_LEN, T_WARN, T_NAME, T_VAL, T_NAME2, T_VAL2, T_N };     /* the text slots */
+ #ifdef OP1_HOST
+ #ifdef TC_HOST_TEXT                                   /* a test that looks at the text defines it */
+ void host_text(int32_t xq, int y, int size, int align, const char *s, const uint8_t *c);
+@@ -1804,6 +1804,7 @@
+         tc_line(r, MX(x), y - h, MX(x), y + h, UPX(0.8), c_leak);
+     }
+ }
++int mock2_fx = -1, mock2_lay;
+ static void tc_draw(void)
+ {
+     const snap_t *s = &snaps[snap_i];
+@@ -1818,8 +1819,22 @@
+     tc_line(r, OP1_Q10(PX1), OP1_Q10(PY0), OP1_Q10(PX1), OP1_Q10(PY1), OP1_Q10(1), c_frame);
+     tc_line(r, OP1_Q10(IX1), OP1_Q10(PY0), OP1_Q10(IX1), OP1_Q10(PY1), OP1_Q10(1), c_frame);
+     if (s->mode) {                                    /* punch */
++        if (mock2_fx >= 0) {                          /* MOCKUP: two effects; v is the last pressed, mock2_fx the older */
++            snap_t s2 = *s; s2.fx = mock2_fx; s2.tracks = 0; view_t v2; make_view(&s2, &v2);
++            if (mock2_lay == 1) {                         /* A: two rows, the older above in grey, the newest below in orange */
++                tc_text(r, T_NAME2, OP1_Q10(IX1 + 8), 61, 11, 0, c_lit, v2.name);
++                tc_text(r, T_VAL2, OP1_Q10(VAL_X), 61, 11, 2, c_lit, v2.val);
++                tc_text(r, T_NAME, OP1_Q10(IX1 + 8), 83, 11, 0, c_fx, v->name);
++                tc_text(r, T_VAL, OP1_Q10(VAL_X), 83, 11, 2, c_fx, v->val);
++            } else {                                      /* B: the newest as now, a little higher; the older small, grey, under */
++                tc_text(r, T_NAME, OP1_Q10(IX1 + 8), 60, 16, 0, c_fx, v->name);
++                tc_text(r, T_VAL, OP1_Q10(VAL_X), 60, 16, 2, c_fx, v->val);
++                tc_text(r, T_NAME2, OP1_Q10(IX1 + 8), 83, 11, 0, c_lit, v2.name);
++            }
++        } else {
+         tc_text(r, T_NAME, OP1_Q10(IX1 + 8), NAME_Y, 16, 0, c_fx, v->name);
+         tc_text(r, T_VAL, OP1_Q10(VAL_X), NAME_Y, 16, 2, c_fx, v->val);
++        }
+         if (v->trk == 0) tc_line(r, OP1_Q10(TR_X0), OP1_Q10((TR_Y0 + TR_Y1) / 2), OP1_Q10(TR_X1), OP1_Q10((TR_Y0 + TR_Y1) / 2), UPX(TR_Y1 - TR_Y0), c_fx);
+         if (v->trk == 1)
+             for (int t = 0; t < 4; t++) {                 /* 4 squares, 2.5 apart */
+--- test/render_ui.c	2026-12-05 21:08:26
++++ test/render_ui.c	2026-12-05 23:26:38
+@@ -52,6 +52,12 @@
+     else if (!strcmp(sc, "chop-2")) chop(LEN_8, 1, 0, 8, 1u << 1 | 1u << 3 | 1u << 6, 3, 435, 0);
+     else if (!strcmp(sc, "chop-3")) chop(LEN_8T, 2, CW_FULL / 2, 12, 1u << 2 | 1u << 7 | 1u << 10, 7, 657, 0);
+     else if (!strcmp(sc, "chop-4")) chop(LEN_16, 0, -CW_FULL / 4, 16, 1u << 2 | 1u << 5 | 1u << 9, 5, 358, 1);
++    else if (!strncmp(sc, "two:", 4)) {               /* MOCKUP: two:layout,older,k_older,newer,k_newer,tracks */
++        extern int mock2_fx, mock2_lay; int lay, f1, k1, f2, k2, tracks;
++        if (sscanf(sc + 4, "%d,%d,%d,%d,%d,%d", &lay, &f1, &k1, &f2, &k2, &tracks) != 6) return 1;
++        kv[f1] = (uint8_t)k1; punch(f2, k2, (uint8_t)tracks); mock2_fx = f1; mock2_lay = lay;
++        static int16_t pool[16]; tc_echo.ptr = pool; tc_echo.size = 384 * 1024;
++    }
+     else if (!strncmp(sc, "chop:", 5)) {              /* any juggler state (the manual's and README's frames):          */
+         int len, order, width, n, play, head, back, nomem; unsigned held;   /* chop:len,order,width,n,held,play,head,back,nomem */
+         if (sscanf(sc + 5, "%d,%d,%d,%d,%u,%d,%d,%d,%d", &len, &order, &width, &n, &held, &play, &head, &back, &nomem) != 9) return 1;

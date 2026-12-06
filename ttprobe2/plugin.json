@@ -1,0 +1,10 @@
+{
+  "name": "ttprobe2",
+  "kind": "feature",
+  "symbol": "FEATURE_ttprobe2",
+  "loadable": true,
+  "sources": ["ttprobe2.c"],
+  "claims": [],
+  "author": "tapetricks probe",
+  "version": "0.1"
+}

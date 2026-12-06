@@ -1,0 +1,13 @@
+{
+  "name": "chopunch",
+  "kind": "feature",
+  "symbol": "FEATURE_chopunch",
+  "loadable": true,
+  "sources": [
+    "chopunch.c"
+  ],
+  "claims": ["key:tape:s6", "key:mixer:s6"],
+  "author": "lessavyfav",
+  "version": "0.23",
+  "bigbuf": "tc_echo"
+}
