@@ -4,14 +4,14 @@
 
 ## What is this?
 
-Chop And Punch is a new tape trick for the original OP-1. It takes over s6, the tape trick key that played the stock chop, on the tape screen and the mixer. While s6 is on, the keyboard plays the tape instead of the synth:
+Chop And Punch is a new tape trick for the original OP-1. It takes over key 6, the tape's Chop trick (one of the OP-1's Tape Tricks keys 1 to 8), on the tape screen and the mixer. While key 6 is on, the keyboard plays the tape instead of the synth:
 
-- **The chop juggler** (s6 alone). The bottom 16 keys are chops of the bar under the head. Hold one and it repeats. Hold a few and they take turns, one a step. The top keys set the length, the order and Back.
-- **FX mode** (s6 and Shift). The keys are 20 effects to punch in, on the whole mix or on single tape tracks.
+- **The chop juggler** (key 6 alone). The bottom 16 keys are chops of the bar under the head. Hold one and it repeats. Hold a few and they take turns, one a step. The top keys set the length, the order and Back.
+- **FX mode** (key 6 and Shift). The keys are 20 effects to punch in, on the whole mix or on single tape tracks.
 
-Tap s6 to latch it, or hold it. When s6 lets go, the tape lands where it would have been if you had never pressed it. It keeps time the whole way, so you come back on the beat.
+Tap key 6 to latch it, or hold it. When key 6 lets go, the tape lands where it would have been if you had never pressed it. It keeps time the whole way, so you come back on the beat.
 
-There's nothing to pick or load. Once it's on the OP-1, s6 is Chop And Punch. A window pops up while s6 is on: a knife for the juggler, a fist for FX mode.
+There's nothing to pick or load. Once it's on the OP-1, key 6 is Chop And Punch. A window pops up while key 6 is on: a knife for the juggler, a fist for FX mode.
 
 ![The chop juggler: chops 3, 6 and 10 held, 6 playing, each cut to its first 75 %.](manual/img/tapechop-chop.png)
 ![FX mode: Echo held, set to 1/8 dotted.](manual/img/tapechop-punch.png)
@@ -19,34 +19,34 @@ There's nothing to pick or load. Once it's on the OP-1, s6 is Chop And Punch. A 
 ## Quick start
 
 1. **Install it.** Add `chopunch.knl` under Your plugins in the hundekraft workshop and send it to the OP-1. Then press T1 on the OP-1.
-2. **Tap s6.** On the tape screen, with the tape playing, tap s6. The knife pops up: the chop juggler is on. The tape plays on until you hold a key.
+2. **Tap key 6.** On the tape screen, with the tape playing, tap key 6. The knife pops up: the chop juggler is on. The tape plays on until you hold a key.
 3. **Hold chops.** Hold one of the bottom 16 keys and that chop of the bar repeats. Hold three and they take turns, a 1/16 each.
 4. **Change how they play.** Tap high A for 1/8 chops or high B for 1/4. Hold high C# for Up or high D# for Down. Hold high A# to play them backwards.
 5. **Punch in an effect.** Tap Shift. The fist pops up: FX mode. Hold low F for Gate. Add high C#, the first track key, to gate only track 1.
-6. **Turn orange.** In FX mode, orange sets the effect you pressed last. In the juggler, with chops held, it sets how much of each chop plays. Push orange to reset. Tap s6 to let go.
+6. **Turn orange.** In FX mode, orange sets the effect you pressed last. In the juggler, with chops held, it sets how much of each chop plays. Push orange to reset. Tap key 6 to let go.
 
 | | The chop juggler | FX mode |
 |---|---|---|
-| Turn it on | Tap or hold s6 | With s6 on, tap or hold Shift |
+| Turn it on | Tap or hold key 6 | With key 6 on, tap or hold Shift |
 | Bottom keys | Chops 1–16, low F to high G# | 20 effects, low F to high C |
 | Top keys | Lengths, Back, Up, Down, high A to high E | Tracks 1–4, high C# to high E |
 | Orange | Width, while chops are held | The effect's setting |
 | Push orange | Whole chops | The effect's default |
-| Let go of s6 | Everything stops, in time | Everything stops, in time |
+| Let go of key 6 | Everything stops, in time | Everything stops, in time |
 
 ## The chop juggler
 
-Tap s6 to latch the juggler, or hold s6 for as long as you need it. Tap s6 again to let go. It works on the tape screen and the mixer. Leave them and s6 lets go.
+Tap key 6 to latch the juggler, or hold key 6 for as long as you need it. Tap key 6 again to let go. It works on the tape screen and the mixer. Leave them and key 6 lets go.
 
-**The chops.** The bottom 16 keys, low F to high G#, are 16 chops of the bar under the head. A bar is 4 beats, counted from the beat you pressed s6 on. The chops come from each new bar as the tape plays, so a chop that lands on a shaker stays on the shaker.
+**The chops.** The bottom 16 keys, low F to high G#, are 16 chops of the bar under the head. A bar is 4 beats, counted from the beat you pressed key 6 on. The chops come from each new bar as the tape plays, so a chop that lands on a shaker stays on the shaker.
 
 - Hold one chop key and its chop repeats.
 - Hold several and they play one a step, in the order you pressed them.
 - Let a key go and it drops out. With no chop key held, the tape plays on.
 
-**The keyboard plays the tape.** While s6 is on, the keys don't play the synth or the drums. A note that was sounding before you pressed s6 still gets its release.
+**The keyboard plays the tape.** While key 6 is on, the keys don't play the synth or the drums. A note that was sounding before you pressed key 6 still gets its release.
 
-**Letting go.** When s6 lets go, everything stops and the tape lands where it would be if you had never pressed s6. Keys still down stay silent until you lift them.
+**Letting go.** When key 6 lets go, everything stops and the tape lands where it would be if you had never pressed key 6. Keys still down stay silent until you lift them.
 
 ![Chops 2, 7 and 12 held at 1/16, 7 playing. The white line is the head.](manual/img/tapechop-press.png)
 ![The chop juggler's keys.](manual/img/keys-chop.png)
@@ -59,7 +59,7 @@ The top 8 keys, high A to high E, set how the chops play.
 
 - Tap a length to set it. It stays set.
 - Tap another to replace it, or the same one again to go back to 1/16.
-- Letting go of s6 clears it.
+- Letting go of key 6 clears it.
 
 The length sets how many chops a bar has: 16 at 1/16, 8 at 1/8, 4 at 1/4, 12 at 8T, 6 at 4T and 24 at 16T. With fewer chops than keys, the keys wrap round: at 1/8, keys 9 to 16 play chops 1 to 8 again. At 16T the keys reach the first 16 of the 24.
 
@@ -97,7 +97,7 @@ The box at the top right shows the width. Its grey outline is the whole chop, an
 
 ## FX mode
 
-With s6 on, tap Shift to flip to FX mode, or hold Shift and it flips back when you let go. The fist pops up. Tap Shift again to go back to the juggler.
+With key 6 on, tap Shift to flip to FX mode, or hold Shift and it flips back when you let go. The fist pops up. Tap Shift again to go back to the juggler.
 
 **The effects.** The bottom 20 keys, low F to high C, are 20 effects (see *The effects*). Two can play at once: hold one, then another, and both play, the first one first. A third key drops the first. Let one go and the other plays on. Let them all go and the sound is dry.
 
@@ -105,7 +105,7 @@ With s6 on, tap Shift to flip to FX mode, or hold Shift and it flips back when y
 
 **Orange** sets the effect you pressed last. Let that one go and orange sets the other. With none held, it sets the last one you held. A click is a step, and Ring and Comb move a semitone. The window shows the value. Push orange to put the effect back to its default. Each effect keeps its setting until the OP-1 is turned off.
 
-**Echo and Ghost** ring on after you let go of the key, and fade out when s6 lets go.
+**Echo and Ghost** ring on after you let go of the key, and fade out when key 6 lets go.
 
 ![Ghost held, then Mouth: orange turns Mouth, and Ghost's name is under it. The orange bar: Mouth is on the whole mix.](manual/img/tapechop-two.png)
 ![FX mode's keys.](manual/img/keys-fx.png)
@@ -114,7 +114,7 @@ With s6 on, tap Shift to flip to FX mode, or hold Shift and it flips back when y
 
 In key order from low F. The last column is what orange sets, with the default in bold.
 
-**Per track too**
+**Volume / pan**
 
 | Key | Effect | What it does | Orange |
 |---|---|---|---|
@@ -164,7 +164,7 @@ Gate, Trem, Fade and Sway can work on single tape tracks. Hold one with any of t
 
 **Each track on its own clock.** Sway and Fade start on each track when its key goes down. Press tracks 1 and 2 a beat apart and they stay a beat apart. Lift a track key and that track glides back in 6 ms. Press it again and it starts over.
 
-The other 16 effects ignore the track keys and stay on the whole mix. When s6 lets go, every volume and pan goes back to where it was, unless you moved it in the mixer meanwhile.
+The other 16 effects ignore the track keys and stay on the whole mix. When key 6 lets go, every volume and pan goes back to where it was, unless you moved it in the mixer meanwhile.
 
 **With two effects** the track keys go to the one you pressed last. The other keeps the tracks it had. Hold Gate and track 1, press Trem, then let go of track 1: Gate stays on track 1 and Trem is on the whole mix. Let go of Trem and Gate keeps track 1 until you press or lift a track key. Two effects on one track multiply.
 
@@ -176,7 +176,7 @@ In the window, an effect that can take tracks shows 4 squares, tracks 1 to 4 fro
 
 ## The pop-up
 
-While s6 is on, a window pops up over the tape screen. It goes the moment s6 lets go. The little window on the left shows the mode: the knife for the chop juggler, the fist for FX mode.
+While key 6 is on, a window pops up over the tape screen. It goes the moment key 6 lets go. The little window on the left shows the mode: the knife for the chop juggler, the fist for FX mode.
 
 **In the juggler** the main window shows:
 
@@ -194,7 +194,7 @@ While s6 is on, a window pops up over the tape screen. It goes the moment s6 let
 **Warnings** take the value's place:
 
 - **no memory**: Echo, 6/8, Bounce and Back need a memory buffer, up to 408 KB, from hundekraft. Without it, those effects don't play, and Back lets the tape play on. Ghost brings its own.
-- **too slow**: the effect needs more of the processor than is free. Only that effect stops, until s6 lets go. With two, the one pressed last stops first.
+- **too slow**: the effect needs more of the processor than is free. Only that effect stops, until key 6 lets go. With two, the one pressed last stops first.
 
 ![No effect held: just the fist.](manual/img/tapechop-none.png)
 ![Echo without its memory.](manual/img/tapechop-nomem.png)
@@ -217,19 +217,19 @@ So you can set up chops, flip to FX mode, lift your fingers, and play effects ov
 
 | | You | Mode | You hear |
 |---|---|---|---|
-| 1 | Tap s6 | Juggler | The tape, as before |
+| 1 | Tap key 6 | Juggler | The tape, as before |
 | 2 | Hold chop 2, then chop 1 | Juggler | 2, 1, 2, 1 |
 | 3 | Tap Shift | FX | 2, 1, no effect |
 | 4 | Lift chops 2 and 1 | FX | 2, 1 keeps looping |
 | 5 | Hold Gate and track 2 | FX | 2, 1, with Gate on track 2 |
 | 6 | Tap Shift, then lift Gate and track 2 | Juggler | Gate stays on track 2; the chops let go |
 | 7 | Tap Shift | FX | Gate lets go |
-| 8 | Tap s6 | – | Everything stops, in time |
+| 8 | Tap key 6 | – | Everything stops, in time |
 
 ## Good to know
 
 - Chop And Punch needs hundekraft 3.3.1 or newer on the original OP-1.
-- Its file is `chopunch.knl`. Up to 0.21 it was `tapechop.knl`: delete that one from the OP-1, as both use s6.
-- It works on the tape screen and the mixer. On other screens, and with STEFAN on, s6 does what it did before. s4 and s5 stay as they were.
-- The tape keeps time. Whatever you play, when s6 lets go the tape is where it would have been.
-- Orange's settings, the width included, last until the OP-1 is turned off. A latched length clears when s6 lets go.
+- Its file is `chopunch.knl`. Up to 0.21 it was `tapechop.knl`: delete that one from the OP-1, as both use key 6.
+- It works on the tape screen and the mixer. On other screens, and with STEFAN on, key 6 does what it did before. Keys 4 and 5 stay as they were.
+- The tape keeps time. Whatever you play, when key 6 lets go the tape is where it would have been.
+- Orange's settings, the width included, last until the OP-1 is turned off. A latched length clears when key 6 lets go.

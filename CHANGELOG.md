@@ -1,11 +1,12 @@
 # Changelog
 
-Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are named as they were at the time; 0.18 renamed Close, Throw and Formant to Thick, Echo and Mouth.
+Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are named as they were at the time; 0.18 renamed Close, Throw and Formant to Thick, Echo and Mouth. s6 is key 6, the tape's Chop trick (the docs call it that since 0.23).
 
 ## 0.23 (2026-12-06)
 
 - Ghost is lighter on the CPU, with exactly the same sound (Tim: "lighter Ghost"). It keeps its memory in faster RAM and works through each block in longer, straighter runs.
 - The plugin asks for 408 KB of the shared pool (432 KB before): Ghost no longer takes its 26 KB from there.
+- Docs (Tim): s6 is called key 6, the first four effects' group Volume / pan, and the punch-in clips show Gate, Phase and Echo.
 
 ## 0.22 (2026-12-06)
 

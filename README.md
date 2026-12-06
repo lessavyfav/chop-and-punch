@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/banner.gif" alt="Chop And Punch, tape chops and punch-in effects for the OP-1, in four clips drawn by its own screen code: juggle the bar (three chops in the order pressed, then Up, then Down), turn the width (each chop cut to its first part, then its last), play it backwards (Back held: the window flips), punch in (Gate's track squares lighting)" width="100%">
+  <img src="media/banner.gif" alt="Chop And Punch, tape chops and punch-in effects for the OP-1, in four clips drawn by its own screen code: juggle the bar (three chops in the order pressed, then Up, then Down), turn the width (each chop cut to its first part, then its last), play it backwards (Back held: the window flips), punch in (Gate's track squares lighting, then Phase and Echo turned)" width="100%">
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 <h3 align="center">Tape chops and punch-in effects for the original OP-1, on the tape trick key</h3>
 
 <p align="center">
-  Tap <b>s6</b> on the tape screen and the keyboard plays the tape:<br>
+  Tap <b>key 6</b> (the tape's Chop trick) on the tape screen and the keyboard plays the tape:<br>
   16 chops of the bar under the head, taking turns on the grid,<br>
   or 20 effects to punch in, on the whole mix or on single tracks.<br>
   Let go and the tape lands where it would have been.
@@ -47,7 +47,7 @@
       <p><b>Play it backwards.</b> Hold Back and each chop plays backwards. The window flips while you hold it.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="media/punch.gif" alt="FX mode: Gate's four track squares lighting blue as track keys are held, then Filter turned from low pass to high pass">
+      <img src="media/punch.gif" alt="FX mode: Gate's four track squares lighting blue as track keys are held, then Phase turned from 1/4 bar to 4 bars, then Echo from 1/16 to 1/2">
       <p><b>Punch in.</b> Tap Shift for 20 effects. Gate, Trem, Fade and Sway can work on single tape tracks: hold a track key and its square lights.</p>
     </td>
   </tr>
@@ -55,15 +55,15 @@
 
 ## Install
 
-1. Download [`chopunch.knl`](https://github.com/lessavyfav/chop-and-punch/releases/latest/download/chopunch.knl) (the latest build is also in this repo: [`chopunch.knl`](chopunch.knl)). Had 0.21 or older? Remove `tapechop.knl` from the OP-1 first: both use s6.
+1. Download [`chopunch.knl`](https://github.com/lessavyfav/chop-and-punch/releases/latest/download/chopunch.knl) (the latest build is also in this repo: [`chopunch.knl`](chopunch.knl)). Had 0.21 or older? Remove `tapechop.knl` from the OP-1 first: both use key 6.
 2. In the [hundekraft workshop](https://hundekraft.github.io/op1-workshop/), add it under **Your plugins**, press **Review changes** and send it to the OP-1. Then press **T1** on the OP-1.
-3. On the tape screen, with the tape playing, tap **s6**. There's nothing to pick: s6 is Chop And Punch now. Hold a few of the bottom keys, then tap s6 again to let go.
+3. On the tape screen, with the tape playing, tap **key 6**. There's nothing to pick: key 6 is Chop And Punch now. Hold a few of the bottom keys, then tap key 6 again to let go.
 
-It needs an original OP-1 running hundekraft 3.3.1 or newer. It works on the tape screen and the mixer; elsewhere, and with STEFAN on, s6 does what it did before.
+It needs an original OP-1 running hundekraft 3.3.1 or newer. It works on the tape screen and the mixer; elsewhere, and with STEFAN on, key 6 does what it did before.
 
 ## The keys
 
-**s6: the chop juggler.** Tap s6 to latch it, or hold it.
+**Key 6: the chop juggler.** Tap key 6 to latch it, or hold it.
 
 <img src="manual/img/keys-chop.png" alt="The chop juggler's keys: low F to high G# are chops 1 to 16; high A 1/8, A# Back, B 1/4, C 8T, C# Up, D 4T, D# Down, E 16T" width="100%">
 
@@ -71,7 +71,7 @@ It needs an original OP-1 running hundekraft 3.3.1 or newer. It works on the tap
 - **Lengths** latch: tap one, tap another to replace it, tap it again to go back to 1/16.
 - **Back, Up and Down** work while held.
 
-**Shift: FX mode.** With s6 on, tap Shift to flip, or hold it and it flips back when you let go.
+**Shift: FX mode.** With key 6 on, tap Shift to flip, or hold it and it flips back when you let go.
 
 <img src="manual/img/keys-fx.png" alt="FX mode's keys: low F Gate, F# Trem, G Fade, G# Sway, A Filter, A# Thick, B Thin, C Wah, C# Mouth, D Phase, D# Comb, E Wobble; high F Ring, F# Pitch, G Crunch, G# Grit, A 6/8, A# Bounce, B Ghost, C Echo; high C# to E tracks 1 to 4" width="100%">
 
@@ -87,12 +87,12 @@ Otherwise orange is the tape's or the mixer's own.
 
 ## Good to know
 
-- **The tape keeps time.** When s6 lets go, the tape is where it would have been if you had never pressed it.
+- **The tape keeps time.** When key 6 lets go, the tape is where it would have been if you had never pressed it.
 - **Two modes, one keyboard:** a key let go in the other mode stays on. Set up chops, flip to FX mode, lift your fingers, and play effects over them.
 - **Mouth** jumps up or down at random on every step, by up to an octave, and glides there. Turn orange to slide through the vowels, from oo to ee.
-- **Echo and Ghost** ring on after you let go of the key, and fade out when s6 lets go.
+- **Echo and Ghost** ring on after you let go of the key, and fade out when key 6 lets go.
 - **no memory:** Echo, 6/8, Bounce and Back need up to 408 KB of hundekraft's memory pool. Without it they show no memory instead of their value. Ghost brings its own.
-- **s4 and s5** stay as they were.
+- **Keys 4 and 5** stay as they were.
 
 ## More
 

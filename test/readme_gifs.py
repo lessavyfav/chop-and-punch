@@ -3,7 +3,8 @@
 #   juggle.gif  three chops in the order pressed, then Up, then Down: the arrow turns, the chop bar plays
 #   width.gif   orange turned while the chops play: the box shrinks to the first part, then the last
 #   back.gif    Back held, then let go: the window flips, the head runs back through each chop
-#   punch.gif   Gate's track squares lighting, then Filter turned on orange, then nothing held
+#   punch.gif   Gate's track squares lighting, then Phase and Echo turned on orange, then nothing held (Tim, 0.23:
+#               "showcase gate, phase, and echo"); the banner's clip is a shorter cut of the same three
 #   banner.png  the card (test/readme_banner.py) with the juggler's screen; banner.gif: the card cutting through
 #               the four clips, each captioned by the dots
 # Run from tapetricks/ (after building test/render_ui): python3 test/readme_gifs.py <opfont.svg> <media dir> [names]
@@ -45,14 +46,23 @@ def back():                                              # forward, Back held (m
             [chop(0, 0, 0, 16, held, c, h, 1) for c, h in steps([2, 5, 9] * 3, 16, back=True)] +
             [chop(0, 0, 0, 16, held, c, h) for c, h in steps([2, 5, 9], 16)])
 
-def punch():                                             # (scene, frames): Gate's squares, Filter turned, nothing held
-    out = [('punch:6,1,%d,1' % t, 12) for t in (0, 1, 1 | 4, 1 | 4 | 8, 4 | 8, 8, 2 | 8)]
-    out += [('punch:4,%d,0,1' % k, 3) for k in list(range(9, 3, -1)) + list(range(4, 27))] + [('punch:4,26,0,1', 14)]
-    out += [('punch:-1,0,0,1', 16)]
+GATE, PHASE, ECHO = 6, 3, 19                             # chopunch.c FX_GATE, FX_PHASE, FX_THROW (Echo)
+
+def punch(short=False):                                  # (scene, frames): Gate's squares, Phase turned, Echo turned
+    if short:                                            # the banner's cut: 96 frames, about 5 s
+        out = [('punch:%d,1,%d,1' % (GATE, t), 8) for t in (0, 1, 1 | 4, 1 | 4 | 8)]
+        out += [('punch:%d,%d,0,1' % (PHASE, k), 8) for k in (2, 3, 4, 3)]
+        out += [('punch:%d,%d,0,1' % (ECHO, k), 8) for k in (1, 2, 3, 2)]
+    else:
+        out = [('punch:%d,1,%d,1' % (GATE, t), 10) for t in (0, 1, 1 | 4, 1 | 4 | 8, 4 | 8, 8, 2 | 8)]
+        out += [('punch:%d,%d,0,1' % (PHASE, k), 6) for k in (2, 3, 4, 3, 2, 1, 0, 1, 2)] + [('punch:%d,2,0,1' % PHASE, 6)]
+        out += [('punch:%d,%d,0,1' % (ECHO, k), 8) for k in range(6)] + [('punch:%d,2,0,1' % ECHO, 14)]
+        out += [('punch:-1,0,0,1', 16)]
     return [sc for sc, n in out for _ in range(n)]
 
 CLIPS = [('juggle', juggle, 'JUGGLE THE BAR'), ('width', width, 'TURN THE WIDTH'), ('back', back, 'PLAY IT BACKWARDS'),
          ('punch', punch, 'PUNCH IN')]
+BANNER_CUT = {'punch': lambda: punch(short=True)}       # a clip's own cut for the banner (else its first 96 frames)
 
 def shots(font, scenes, sizes):
     """each scene once (the same state repeats in a clip), at each size: {size: [frames]}"""
@@ -83,7 +93,10 @@ def main():
     banner = want('banner.gif') or want('banner.png'); clips = []
     for name, fn, cap in CLIPS:
         if not (want(name + '.gif') or banner): continue
-        fr = shots(font, fn(), [G, B] if banner else [G])
+        if banner and name in BANNER_CUT:
+            fr = shots(font, fn(), [G]) if want(name + '.gif') else {G: []}
+            fr[B] = shots(font, BANNER_CUT[name](), [B])[B]
+        else: fr = shots(font, fn(), [G, B] if banner else [G])
         clips.append((name, cap, fr))
         if want(name + '.gif'): save_gif(os.path.join(media, name + '.gif'), fr[G], MS)
     if not banner: return

@@ -1,4 +1,4 @@
-# Chop And Punch's two key maps as SVG: the chop juggler (s6 alone) and FX mode (s6 + Shift), on the OP-1's 24 keys, low F
+# Chop And Punch's two key maps as SVG: the chop juggler (key 6, s6 in the firmware, alone) and FX mode (6 + Shift), on the OP-1's 24 keys, low F
 # to the second E. The manual draws them inline (manual/make_page.py); MANUAL.md and the GitHub page show them as PNGs:
 #   python3 test/keymap.py <out dir>      (from tapetricks/: keys-chop.png and keys-fx.png, with headless Chrome)
 import os, subprocess, sys
@@ -16,7 +16,7 @@ FX = ([(n, 'trk') for n in ('Gate', 'Trem', 'Fade', 'Sway')] +
       [(n, 'filt') for n in ('Filter', 'Thick', 'Thin', 'Wah', 'Mouth', 'Phase', 'Comb')] +
       [(n, 'weird') for n in ('Wobble', 'Ring', 'Pitch', 'Crunch', 'Grit')] +
       [(n, 'time') for n in ('6/8', 'Bounce', 'Ghost', 'Echo')] + [('Track %d' % t, 'track') for t in (1, 2, 3, 4)])
-FX_GROUPS = [(0, 'PER TRACK TOO', 'trk'), (4, 'FILTER', 'filt'), (11, 'WEIRD', 'weird'), (16, 'TIME', 'time'), (20, 'TRACKS', 'track')]
+FX_GROUPS = [(0, 'VOLUME / PAN', 'trk'), (4, 'FILTER', 'filt'), (11, 'WEIRD', 'weird'), (16, 'TIME', 'time'), (20, 'TRACKS', 'track')]
 
 def svg(kind, label=None):
     keys, groups = (CHOP, CHOP_GROUPS) if kind == 'chop' else (FX, FX_GROUPS)
@@ -35,8 +35,10 @@ def svg(kind, label=None):
         size = 13 if kind == 'chop' and k == 'chop' else 11 if len(name) <= 5 else 10
         g.append('<text x="%g" y="%g" class="nm" font-size="%d" text-anchor="middle" fill="%s">%s</text>'
                  % (x + w / 2, y + KH - 13, size, INK[k][1 if black else 0], name))
-    for i, name, k in groups:
-        g.append('<text x="%g" y="15" class="gp" fill="%s">%s</text>' % (kx(i) + 1, INK[k][0], name))
+    ends = [i for i, _, _ in groups[1:]] + [len(keys)]
+    for (i, name, k), e in zip(groups, ends):        # each name centred over its keys (Tim, 0.23: "this tagging will look better")
+        last = e - 1; right = kx(last) + (BW if last % 12 in BLACK_PC else WW)
+        g.append('<text x="%g" y="15" class="gp" text-anchor="middle" fill="%s">%s</text>' % ((kx(i) + right) / 2, INK[k][0], name))
     return ('<svg class="keymap" viewBox="0 0 %d %d" role="img" aria-label="%s"><style>.nt{font:600 8px -apple-system,Helvetica,sans-serif}'
             '.nm{font-family:-apple-system,Helvetica,Arial,sans-serif;font-weight:600}.gp{font:700 9px -apple-system,Helvetica,sans-serif;letter-spacing:.08em}'
             '</style>%s</svg>' % (W, H, label or kind, ''.join(g))), (W, H)
