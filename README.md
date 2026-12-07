@@ -26,7 +26,7 @@
 <p align="center">
   <a href="https://github.com/lessavyfav/chop-and-punch/releases/latest/download/chopunch.knl"><img alt="Download chopunch.knl" src="https://img.shields.io/badge/download-chopunch.knl-FF5B37?style=for-the-badge"></a>
   &nbsp;
-  <a href="https://github.com/lessavyfav/chop-and-punch/releases/latest"><img alt="The manual (PDF) is on the Releases page" src="https://img.shields.io/badge/manual-PDF-698EFF?style=for-the-badge"></a>
+  <a href="https://github.com/lessavyfav/chop-and-punch/releases/latest/download/chopunch-manual.pdf"><img alt="Download the manual (PDF)" src="https://img.shields.io/badge/manual-PDF-698EFF?style=for-the-badge"></a>
 </p>
 
 <br>
@@ -111,7 +111,7 @@ Otherwise orange is the tape's or the mixer's own.
 
 ## More
 
-- **The manual:** the PDF is on the [Releases page](https://github.com/lessavyfav/chop-and-punch/releases/latest), and the same text is in [MANUAL.md](MANUAL.md), with all 19 effects and what orange sets on each.
+- **The manual:** download [the PDF](https://github.com/lessavyfav/chop-and-punch/releases/latest/download/chopunch-manual.pdf), and the same text is in [MANUAL.md](MANUAL.md), with all 19 effects and what orange sets on each.
 - **Building it, the tests and how it works:** [DEVELOPING.md](DEVELOPING.md).
 
 ## License
