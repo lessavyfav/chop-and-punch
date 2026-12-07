@@ -118,3 +118,8 @@ table.fxs td:nth-child(1){color:var(--muted);white-space:nowrap}
 table.fxs td:nth-child(2){font-weight:600}
 table.walk td{padding:4px 10px 4px 0}
 table.walk td:first-child{width:18px;color:var(--muted)}
+/* key 6 beside the title on page 1 (0.24, Tim: "some image like the knobs but for the button 6s"; test/key6.py) */
+.manual-body{position:relative}
+.k6hero{position:absolute;top:-2px;right:6px;width:124px;height:124px}
+@media screen and (max-width:900px){.k6hero{width:84px;height:84px;top:0;right:0}}
+@media screen and (max-width:560px){.k6hero{position:static;display:block;margin:0 0 6px}}

@@ -3,7 +3,7 @@
 # text left, screens right). Copied from design/templates/manual/make_page.py; unlike Bitsy's, the text isn't kept
 # twice: every page is built from ../MANUAL.md (test/mdlite.py), and each section's images say where its figures go:
 # a screen (img/tapechop-*.png) on the right, a key map (img/keys-*.png) across the foot, drawn here as SVG
-# (test/keymap.py). In MANUAL.md, <!-- right --> sends what follows to the right column.
+# (test/keymap.py). Key 6 beside the title is keys/key6.svg (test/key6.py, 0.24: Tim). In MANUAL.md, <!-- right --> sends what follows to the right column.
 # The screens come from Chop And Punch's own screen code (test/render_ui.c, printed by test/render_ui.py).
 # Run from manual/: python3 make_page.py [--font <opfont.svg>] [--pdf] [--version 0.19] [--rev r1]
 #   --font renders the screens into img/ first (after building test/render_ui; needs the firmware's opfont.svg,
@@ -130,7 +130,7 @@ def page():
 </head><body class="manual-page">
 <header><span class="wordmark">chop and punch <span>a tape trick for hundekraft</span></span><span class="edition">ORIGINAL OP–1 · R246 · {up} {VERSION}</span></header>
 <main class="manual">
-<div class="manual-grid single"><article class="manual-body"><div class="eyebrow">{up} {VERSION} / MANUAL</div>{body}
+<div class="manual-grid single"><article class="manual-body"><div class="eyebrow">{up} {VERSION} / MANUAL</div><img class="k6hero" src="keys/key6.svg" alt="Key 6" title="Key 6">{body}
 <aside class="about"><p><b>{NAME} {VERSION}</b> for hundekraft 3.3.1 or newer on the original OP-1 (R246). Add <code>chopunch.knl</code> under Your plugins in the hundekraft workshop, send it, and press {key('T1')} on the OP-1.</p><p>A community plugin, not part of hundekraft. This page follows the hundekraft manual&#x27;s layout. The screens are drawn from the plugin&#x27;s own screen code, with the OP-1&#x27;s font.</p></aside></article></div>
 </main>
 </body></html>

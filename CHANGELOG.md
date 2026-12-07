@@ -13,7 +13,7 @@ Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are
 - **Latch** (Tim) takes 16T's key, high E: 16T was faster than needed. With Latch on, chops you let go keep playing; press one with none held and it starts a new set; tap Latch again to turn it off. It stays on over Shift and key 6 until you tap it off, and the juggler says "latch".
 - **Up and Down** stay set (Tim), like the lengths: tap one, tap the other to swap, tap it again for the order you pressed. Letting go of key 6 clears them. Back is still held.
 - **Gate's manual** (Tim), left of 1/32 on orange: a mute while you hold it, on the whole mix or the tracks held.
-- The manual is shorter: 6 pages instead of 11.
+- The manual is shorter: 6 pages instead of 11. Page 1 has a drawing of key 6.
 
 ## 0.23 (2026-12-06)
 
