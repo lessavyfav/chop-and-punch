@@ -1,4 +1,4 @@
-/* chopunch 0.24 (Chop And Punch; tapechop until 0.21): our own s6 for the OP-1's tape (NOTES.md, "s6 rev 3"). Tim's chop juggler
+/* chopunch 0.25 (Chop And Punch; tapechop until 0.21): our own s6 for the OP-1's tape (NOTES.md, "s6 rev 3"). Tim's chop juggler
  * on s6, FX mode on Shift.
  *
  * s6 on the tape screen or the mixer (Tim, 0.6, the Shift latch rule): a tap (down and up within ~250 ms, nothing in
@@ -71,6 +71,8 @@
  * the beat s6 came on, plays in both modes, and adds to itself when Record is held again; letting go of s6 clears
  * it. Its keys play as if held, with yours (rec_block, merge). On screen: the fist turns over while Record is held;
  * the main window's bottom edge, cut into the loop's bars, fills as it plays, red while it writes.
+ * 0.25 (Tim, on the OP-1: "latch needs to reverse as well, it should be like the whole pallet thing flips"): with Back,
+ * "latch" flips with the rest of the main window, in our own glyphs (LAT_MIR) as the length is.
  * A key belongs to the mode it was pressed in. Let go in its own mode: it lets go. Let go in the other mode: it stays
  * latched. Entering a mode lets go of that mode's latched keys that are up. Let go of s6: everything stops, the tape
  * lands where it would be (the tape keeps time), and keys still down stay silent until they come up. A key already
@@ -2183,7 +2185,7 @@ static const uint8_t c_bg[4] = { 0, 0, 0, 0xFF }, c_frame[4] = { 0xB0, 0xB0, 0xB
 #define TR_Y1 93
 #define VAL_X (TR_X0 - 6)                             /* the value ends here */
 #define WARN_X (W_X0 - 6)                             /* chop's warning ends here */
-#define LAT_Y 63                                      /* 0.24: "latch" (size 8, Tim: smaller, in line with the width box) */
+#define LAT_Y 63                                      /* 0.24: "latch" (size 8, Tim: smaller, in line with the width box; test/gen_ui.py LAT has it and WARN_X) */
 #define EDGE_GAP 2.5                                  /* 0.24: the loop on the bottom edge, between its bars */
 static void tc_line(void *r, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, const uint8_t *c)
 {
@@ -2396,7 +2398,10 @@ static void tc_draw(void)
     if (mir) tc_poly(r, LEN_MIR[s->len], 1, OP1_Q10(2), c_text);
     else tc_text(r, T_LEN, OP1_Q10(LEN_X), LEN_Y, 11, 0, c_text, v->name);
     tc_text(r, T_WARN, OP1_Q10(WARN_X), LEN_Y, 11, 2, c_text, v->val);
-    if (v->latch && !v->val[0]) tc_text(r, T_LATCH, OP1_Q10(WARN_X), LAT_Y, 8, 2, c_blue, "latch");   /* a warning goes first */
+    if (v->latch && !v->val[0]) {                     /* a warning goes first */
+        if (mir) tc_poly(r, LAT_MIR, 1, OP1_Q10(2), c_blue);   /* 0.25 (Tim): with Back it flips too, in our glyphs */
+        else tc_text(r, T_LATCH, OP1_Q10(WARN_X), LAT_Y, 8, 2, c_blue, "latch");
+    }
     tc_arrow(r, OP1_Q10(LEN_X + 5) + LEN_W[s->len] * 16, v->arrow, mir);
     {                                                 /* the width box */
         const int32_t c = v->cw < 0 ? -v->cw : v->cw, wq = OP1_Q10(W_X1 - W_X0), keep = wq - (int32_t)((int64_t)wq * c / CW_FULL);

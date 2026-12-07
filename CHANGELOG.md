@@ -2,6 +2,10 @@
 
 Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are named as they were at the time; 0.18 renamed Close, Throw and Formant to Thick, Echo and Mouth. s6 is key 6, the tape's Chop trick (the docs call it that since 0.23).
 
+## 0.25 (2026-12-06)
+
+- With Back on, "latch" flips too, so the whole chop window reads backwards (Tim). The sound is the same.
+
 ## 0.24 (2026-12-06)
 
 - **Record** (Tim) on low F. 6/8 is gone; Gate and every effect after it move one key right. Hold Record and what you play in FX mode goes into a loop of up to 4 bars: the effects, the track keys and orange's turns, in time. Let go and the loop plays them back as if you held them.

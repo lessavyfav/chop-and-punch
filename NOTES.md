@@ -199,6 +199,12 @@ The right-octave effects come in a second build. A mock of the key map comes fir
 - A pop-up "s6 jumps N err .. lat b" appears after letting go only if a locate landed wrong.
 - **Host test** (`test/host_tc.c`): all 12 tricks are checked against a separate reference model on every block. It covers 4 tempos, 3 beat phases, a locate delay of 1–3 blocks, and a head read 0 or 64 samples late. The release lands exactly, and the key rule matches ttprobe2.
 
+## Chop And Punch 0.25: latch flips with Back (2026-12-06, `build/chopunch.knl`, 83,240 B, sha256 133fd2db…; on the OP-1: "works great"; released)
+
+- **Latch reverses too (Tim, on the OP-1 with Latch and Back on: "latch needs to reverse as well, it should be like the whole pallet thing flips"; "sound-wise it's good"):** with Back on, "latch" flips with the rest of the chop window: it sits left, beside the width box, and reads backwards, drawn in our own line glyphs as the length is (the OP-1's text can't be mirrored). Only the screen changed: the 354 renders match 0.24 bit for bit. Tim saw the screen render first ("Yes, build it"). The released 0.24 builds are `build/old/chopunch-0.24-release.knl` and `barcpu-0.24-release.knl`. barcpu 80,212 B, sha256 cd0321d6.
+- **On the OP-1 (Tim, same day):** "works great".
+- **Released (Tim, same day: "Yes, release 0.25"):** on GitHub (main and the v0.25 tag) and Tim's Drive. Only the version changed in the manual, the GitHub page and its images are as for 0.24. The web Release is Tim's to make.
+
 ## Chop And Punch 0.24: Latch, Gate's manual, Record (2026-12-06, `chopunch.knl`, 82,668 B, sha256 e85a0b73…; released)
 
 Tim, after trying 0.23 ("everything seems to work right"): Latch in place of 16T, a manual mute on Gate, and Record, a loop of what you play in FX mode, in place of 6/8. The screens follow his mockup round 2 (no word record, the fist turned over, a red bottom edge while recording). 0.23's source and test are `test/old/chopunch-0.23.c` and `host_tc-0.23.c`; its .knl files are in `build/old/`.

@@ -5,6 +5,8 @@
 #   - LEN_MIR: each length written with lines, for Back's mirror (R246's text can't be mirrored). The glyphs (1 / 4 6
 #     8 T) are our own construction, lines and arcs in the font's ink boxes, placed by the text model; tc_draw
 #     mirrors them about the main window's middle.
+#   - LAT_MIR (0.25, Tim: "latch needs to reverse as well, it should be like the whole pallet thing flips"): "latch"
+#     the same way (L A T C H), at its own place (size 8, right-aligned at chopunch.c's WARN_X, LAT_Y).
 # Numbers: screen units x 64 (int16). A polyline is its point count, then x y pairs; 0 ends the list.
 # The font (opfont.svg) is only read here for the model's widths, never copied:
 #   python3 test/gen_ui.py <opfont.svg>             (from tapetricks/; writes chopunch/tc_ui.h)
@@ -17,6 +19,7 @@ import svgicon
 HERE = os.path.dirname(os.path.abspath(__file__))
 LENS = ['1/16', '1/8', '1/4', '8t', '4t', '16t']          # chopunch.c LEN_NAME
 TX, TY, SIZE = 80, 62, 11                                  # the length's text: x, y, size (chopunch.c LEN_X, LEN_Y)
+LAT = ('latch', 245, 63, 8)                                # 0.25: "latch": right-aligned at x (WARN_X), y (LAT_Y), size
 ICON_C, ICON_S = (50, 78), 30
 
 def arc(cx, cy, rx, ry, a0, a1, n):
@@ -29,7 +32,12 @@ def glyph(ch, x, y, W, H):
     if ch == '/': return [P([(1, 0), (0, 1)])]
     if ch == '4': return [P([(0.78, 1), (0.78, 0), (0, 0.69), (1, 0.69)])]
     if ch == 't': return [P([(0, 0), (1, 0)]), P([(0.5, 0), (0.5, 1)])]
+    if ch == 'l': return [P([(0, 0), (0, 1), (1, 1)])]                       # 0.25: latch's
+    if ch == 'a': return [P([(0, 1), (0.46, 0), (0.54, 0), (1, 1)]), P([(0.17, 0.65), (0.83, 0.65)])]
+    if ch == 'h': return [P([(0, 0), (0, 1)]), P([(1, 0), (1, 1)]), P([(0, 0.5), (1, 0.5)])]
     r = W / 2
+    if ch == 'c':                                                            # a stadium open on the right
+        return [arc(x + r, y + r, r, r, 345, 180, 8) + arc(x + r, y + H - r, r, r, 180, 15, 8)]
     if ch == '6':
         bowl = arc(x + r, y + H - r, r, r, 0, 360, 16)
         hook = arc(x + r, y + r, r, r, 365, 180, 9) + [(x, y + H - r)]
@@ -39,13 +47,14 @@ def glyph(ch, x, y, W, H):
         return [arc(x + r, y + t / 2, 0.44 * W, t / 2, 0, 360, 14), arc(x + r, y + t + (H - t) / 2, r, (H - t) / 2, 0, 360, 16)]
     raise ValueError(ch)
 
-def layout(font, s):
-    """our glyphs for s where the OP-1 draws its text at (TX, TY), as the text model places them"""
-    k = SIZE / R.EM; H = 0.93 * SIZE; pen = TX + R.TXT_DX(SIZE); y = TY + R.TXT_DY; out = []
+def layout(font, s, tx=TX, ty=TY, size=SIZE, align=0):
+    """our glyphs for s where the OP-1 draws its text at (tx, ty) (align 2: right of it), as the text model places them"""
+    k = size / R.EM; H = 0.93 * size; y = ty + R.TXT_DY; out = []
+    pen = tx + R.TXT_DX(size) - (R.text_width(font, s, size) if align == 2 else 0)
     for j, ch in enumerate(s):
         if j: pen += R.kern(s[j - 1], ch)
         out += glyph(ch, pen, y, font[ch][1] * k, H)
-        pen += R.advance(font, ch, SIZE)
+        pen += R.advance(font, ch, size)
     return out
 
 def q6(v): return int(round(v * 64))
@@ -69,17 +78,22 @@ def main():
     for i, s in enumerate(LENS):
         txt, n = emit('LEN_MIR_%d' % i, layout(font, s)); out.append(txt); mirs.append('LEN_MIR_%d' % i); print('%s: %d segments' % (s, n))
     out.append('static const int16_t *const LEN_MIR[6] = { %s };\n' % ', '.join(mirs))
+    txt, n = emit('LAT_MIR', layout(font, LAT[0], *LAT[1:], align=2)); out.append(txt); print('latch: %d segments' % n)
     open(os.path.join(HERE, '..', 'chopunch', 'tc_ui.h'), 'w').write(''.join(out))
     print('wrote chopunch/tc_ui.h')
     if '--check' in sys.argv:                              # the font's glyphs in grey, ours in orange on top
         from PIL import Image, ImageDraw
         S = 24; d_ = sys.argv[sys.argv.index('--check') + 1]; os.makedirs(d_, exist_ok=True)
-        im = Image.new('RGB', (40 * S, 6 * 14 * S), (0, 0, 0)); d = ImageDraw.Draw(im)
+        im = Image.new('RGB', (40 * S, 7 * 14 * S), (0, 0, 0)); d = ImageDraw.Draw(im)
         for i, s in enumerate(LENS):
             oy = i * 14 - TY + 2
             R.draw_text(d, font, TX - 76, TY + oy, SIZE, 0, s, (90, 90, 96), S)
             for p in layout(font, s):
                 d.line([((x - 76) * S, (y + oy) * S) for x, y in p], fill=(255, 91, 55), width=max(1, S // 4))
+        t, lx, ly, ls = LAT; oy = 6 * 14 - ly + 2; ox = lx - 36    # latch's, 0.25
+        R.draw_text(d, font, lx - ox, ly + oy, ls, 2, t, (90, 90, 96), S)
+        for p in layout(font, t, lx, ly, ls, 2):
+            d.line([((x - ox) * S, (y + oy) * S) for x, y in p], fill=(255, 91, 55), width=max(1, S // 4))
         im.save(os.path.join(d_, 'glyph-check.png')); print(os.path.join(d_, 'glyph-check.png'))
 
 if __name__ == '__main__': main()

@@ -1827,7 +1827,18 @@ int main(void)
         bk_nomem = 1; n_lines = n_texts = 0; draw();
         CHECK(!tc_view.mirror && n_texts == 2 && strcmp(texts[1].s, "no memory") == 0 && texts[1].align == 2 && strcmp(tc_label, "chop 8t down  no memory") == 0,
               "back, no memory: not mirrored, the warning right-aligned (%s)", tc_label);
-        bk_nomem = 0; sp->back = was;
+        bk_nomem = 0; lat_on = 1; sp->back = 0; n_lines = n_texts = 0; draw(); const int nl = n_lines, ntl = n_texts;   /* 0.25 (Tim): */
+        sp->back = 1; n_lines = n_texts = 0; draw();  /* with Back, latch flips too, in our glyphs where its text mirrors to */
+        const int gl = segs(LAT_MIR); int lin = 1;
+        for (int i = pre + g; i < pre + g + gl; i++) {
+            const ln_t *m = &lines[i]; const int32_t lo = OP1_Q10(MSUM - WARN_X - 1), hi = OP1_Q10(MSUM - WARN_X + 34);
+            if (m->c != c_blue || m->x0 < lo || m->x0 > hi || m->x1 < lo || m->x1 > hi || m->w != OP1_Q10(2)
+                || m->y0 < OP1_Q10(LAT_Y) || m->y1 < OP1_Q10(LAT_Y) || m->y0 > OP1_Q10(LAT_Y + 8) || m->y1 > OP1_Q10(LAT_Y + 8)) lin = 0;
+        }
+        CHECK(ntl == 2 && n_texts == 0 && n_lines == nl + g + gl && lin, "back, latch: flipped, in lines (%d texts, %d / %d lines, inside %d)", n_texts, n_lines, nl + g + gl, lin);
+        bk_nomem = 1; n_lines = n_texts = 0; draw();
+        CHECK(!tc_view.mirror && n_texts == 2 && !strcmp(texts[1].s, "no memory"), "back, latch, no memory: the warning, not latch (%d texts)", n_texts);
+        bk_nomem = 0; lat_on = 0; sp->back = was;
     }
     key(K_SHIFT, 1); key(K_SHIFT, 0); n_lines = n_texts = 0; draw();
     CHECK(strcmp(tc_label, "fx") == 0 && n_texts == 0 && n_lines == FILL + segs(IC_PUNCH) + FRAME && lines[FILL].c == c_fx,

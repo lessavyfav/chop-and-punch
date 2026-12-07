@@ -8,6 +8,6 @@
   ],
   "claims": ["key:tape:s6", "key:mixer:s6"],
   "author": "lessavyfav",
-  "version": "0.24",
+  "version": "0.25",
   "bigbuf": "tc_echo"
 }
