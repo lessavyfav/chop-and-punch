@@ -1,4 +1,4 @@
-/* chopunch 0.27 (Chop And Punch; tapechop until 0.21): our own s6 for the OP-1's tape (NOTES.md, "s6 rev 3"). Tim's chop juggler
+/* chopunch 0.28 (Chop And Punch; tapechop until 0.21): our own s6 for the OP-1's tape (NOTES.md, "s6 rev 3"). Tim's chop juggler
  * on s6, FX mode on Shift.
  *
  * s6 on the tape screen or the mixer (Tim, 0.6, the Shift latch rule): a tap (down and up within ~250 ms, nothing in
@@ -67,7 +67,7 @@
  * with no chop down starts a new set, and Latch again lets them go (it stays on until then). Gate's orange has
  * manual left of 1/32: a mute while held. Record (low F; Gate and the rest one key right, 6/8 gone) loops what you
  * play in FX mode: held, it writes the FX keys and track keys you hold, and orange's turns, into a loop of 1 to 4
- * bars (orange with Record pressed last; off clears it, shorter drops the bars cut; 2 at first). The loop runs from
+ * bars (orange with Record pressed last; off clears it, shorter hides the bars past it till longer, 0.28; 2 at first). The loop runs from
  * the beat s6 came on, plays in both modes, and adds to itself when Record is held again; letting go of s6 clears
  * it. Its keys play as if held, with yours (rec_block, merge). On screen: the fist turns over while Record is held;
  * the main window's bottom edge, cut into the loop's bars, fills as it plays, red while it writes.
@@ -132,6 +132,8 @@ OP1_BIGBUF(tc_echo, 0, 408 * 1024);                   /* throw (its 1/2 down to 
                                                       * 26 KB is its own now, 432 KB before) */
 
 #define K_S6    0x12
+#define K_S4    0x10                                  /* the stock tape stop and reverse (only noted, 0.28) */
+#define K_S5    0x11
 #define K_SHIFT 0x26
 #define TAP_BLOCKS 172                                /* a Shift tap: down and up within ~250 ms, nothing between */
 
@@ -192,6 +194,9 @@ static uint8_t dir_sel;                              /* 0.24 (Tim): the order, l
 static uint8_t dbl_sel;                              /* 0.27 (Tim): 2x, latched: each chop's first half plays twice */
 static uint32_t shift_t0;
 static uint8_t ord[2][24], nord[2];                   /* each mode's latched / held keys, in press order */
+static volatile uint32_t st_t; static volatile uint8_t st_n, st_dn;   /* 0.28: the stock tape stop and reverse (keys 4
+                                                      * and 5): when one last went down or up, which are down */
+#define ST_SETTLE 345                                 /* blocks after they go up the tape may still be theirs (0.5 s) */
 static volatile uint32_t blk_count;                   /* audio blocks (the tap timer) */
 static volatile int32_t lp_on, lp_in, lp_out;         /* the tape loop at the press */
 
@@ -346,6 +351,9 @@ static int tc_input(const op1_input *in)              /* KeyHandler thread, befo
         return 1;
     }
     if (in->type != OP1_IN_KEY) return 0;
+    if (in->code == K_S4 || in->code == K_S5) { const uint8_t m = in->code == K_S4 ? 1 : 2; st_t = blk_count; st_n = 1; st_dn = in->pressed ? st_dn | m : st_dn & ~m; }   /* 0.28 (Tim: the pop-up "both times I was hitting
+                                                      * 4s and 5s"): when the stock tape stop or reverse last went down
+                                                      * or up; they stay stock */
     if (in->code == K_ORANGE_PUSH) {                  /* push orange: back to the default */
         if (in->pressed) {
             if (!s6_ours || (mode != 1 && !(mode == 0 && chops_held()))) return 0;
@@ -435,6 +443,10 @@ static int32_t watch, prev, target;                   /* blocks since the last l
 int32_t tc_lat = 2, tc_bias = 64;                     /* the OP-1's locate: shows 2 blocks on, 64 past (re-measured) */
 #define LEARN_MAX 1024                                /* 0.27: an error past this (samples) leaves lat and bias as they were */
 static volatile int32_t err_lo, err_hi, n_jumps, fail, n_wraps;   /* n_wraps: the tape loop's own wraps a watch saw (0.27) */
+static volatile int32_t n_off, off_t1, off_k = -1, n_st; static volatile uint32_t run_t0, off_tl, run_t1; static volatile uint8_t run_rs;   /* 0.28, the report:
+                                                      * the jumps off past LEARN_MAX, the first's blocks from the run's start
+                                                      * and after keys 4 or 5, the last's, the run a resume (the tape played
+                                                      * again under s6); n_st: the head's own moves under keys 4 and 5 */
 static volatile uint8_t report;
 /* the screen: n chops in the bar; the held ones (bits), the one playing, the head 0..1024 across the bar */
 static volatile int8_t d_n, d_play = -1;
@@ -587,7 +599,7 @@ static int32_t bk_start(int32_t x0)                   /* Back pressed at x0: the
 
 static void stop(void)
 {
-    active = 0; cur_off = 0; watch = 0; d_play = -1; play_off = 0; small_jump = 0;
+    active = 0; cur_off = 0; watch = 0; d_play = -1; play_off = 0; small_jump = 0; run_t1 = blk_count;
     if (n_jumps || fail) report = 1;
 }
 
@@ -620,15 +632,21 @@ static void chop_block(int32_t p, int32_t adv)
                         rs_x += d;
                     }
                 }
-                x = rs_x; cur_off = o; play_off = o;
+                x = rs_x; cur_off = o; play_off = o; run_rs = 1;
             } else {
                 lenq = b.len;
                 const int32_t to_next = (int32_t)(((int64_t)b.next * adv) >> 20);   /* tape samples to the next beat */
                 x = p; g0 = p + to_next - (int32_t)(lenq >> 14); tape_grid = b.follows_tape && b.step > 0;
-                anchored = 0; cur_off = 0;
+                /* 0.28 (Tim: "graphically pressing low F showed looping at the first 1/16th but I could hear that it was
+                 * playing the second"): the clock restarts on a beat where the tape starts, so after a stop mid-bar (or
+                 * one under s6, the head moved by our chops) its beats sat off the tape's grid, and the bar with them. On
+                 * the tape's grid the beats are the tape position's multiples of the beat length: g0 the last of them */
+                if (tape_grid && b.tape_pos >= 0)
+                    g0 = p - b.tape_pos + (int32_t)((q64((int64_t)b.tape_pos << 14, lenq) * lenq) >> 14);
+                anchored = 0; cur_off = 0; run_rs = 0;
             }
             rs_ok = 0; watch = 0; active = 1; nseq = 0; ah_b1 = ah_b0;
-            err_lo = 0x7FFFFFFF; err_hi = -0x7FFFFFFF; n_jumps = 0; fail = 0; n_wraps = 0;
+            err_lo = 0x7FFFFFFF; err_hi = -0x7FFFFFFF; n_jumps = 0; fail = 0; n_wraps = 0; n_off = 0; off_t1 = -1; off_k = -1; n_st = 0; run_t0 = blk_count;
         }
     }
     if (!active) { if (rs_ok) rs_x += adv; return; }  /* stopped: the tape's own motion (a spin-down, backwards) */
@@ -647,17 +665,33 @@ static void chop_block(int32_t p, int32_t adv)
             const int32_t d = p - prev;
             const int32_t raw = p - target, err = raw - (tc_bias + (watch - tc_lat) * adv);
             const int32_t nat = prev + adv - (lp_out - lp_in);   /* the tape loop's own wrap: the head a loop back */
-            if ((d >= adv - 8 && d <= adv + 8) ||     /* no jump yet; or R246's loop wrapped the head, not our locate */
-                (lp_on && (err < -8 || err > 8) && prev + adv + 8 >= lp_out && p - nat <= adv + 8 && nat - p <= adv + 8)) {
+            const int moved = d < adv - 8 || d > adv + 8, near = err >= -LEARN_MAX && err <= LEARN_MAX;
+            const int wrap = lp_on && (err < -8 || err > 8) && prev + adv + 8 >= lp_out && p - nat <= adv + 8 && nat - p <= adv + 8;
+            const int stk = st_dn || (st_n && blk_count - st_t < ST_SETTLE);   /* 0.28: keys 4 or 5 down, or just let go */
+            if (!moved || wrap || !near) {            /* no jump yet; or R246's loop wrapped the head, not our locate */
                 /* 0.27 (Tim's photo: "s6 jumps 1223 err-102749..101968 lat2 b64 f1"): a chop that ends at the loop's end
                  * meets R246's wrap a block before our locate shows; that wrap was taken for ours, and the next chop
-                 * aimed up to a bar off */
-                if (d < adv - 8 || d > adv + 8) n_wraps++;
-                if (++watch > 8) { fail |= 4; watch = 0; play_off = pend_off; }
-            } else {
-                if (err < err_lo) err_lo = err;
-                if (err > err_hi) err_hi = err;
-                if (err >= -LEARN_MAX && err <= LEARN_MAX) { tc_lat = watch; tc_bias = raw; }   /* a wild one isn't learned */
+                 * aimed up to a bar off. 0.28 (Tim's photos: "s6 jumps 69 err-5817..0 lat2 b64 off15 at5.2s", "I only did
+                 * a series of tape stops", the others with reverse; "it all sounded and worked the way I expected"):
+                 * the head far from where ours is aimed isn't ours; the stock tape stop and reverse move it as they
+                 * please (and the speed we read doesn't follow them), so ours is watched for on */
+                if (wrap) n_wraps++;
+                else if (moved) {
+                    if (stk) n_st++;
+                    else {
+                        if (err < err_lo) err_lo = err;
+                        if (err > err_hi) err_hi = err;
+                        if (!n_off++) { off_t1 = (int32_t)(blk_count - run_t0); off_k = st_n ? (int32_t)(blk_count - st_t) : -1; }
+                        off_tl = blk_count;
+                    }
+                }
+                if (++watch > 8) { if (!stk) fail |= 4; watch = 0; play_off = pend_off; }
+            } else {                                  /* ours: where it shows, learned (not under keys 4 and 5) */
+                if (!stk) {
+                    if (err < err_lo) err_lo = err;
+                    if (err > err_hi) err_hi = err;
+                    tc_lat = watch; tc_bias = raw;
+                }
                 watch = 0; play_off = pend_off;
             }
         }
@@ -806,6 +840,13 @@ static const uint8_t RT_S[12] = { 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 7 };
 #define RT_TRIP 0x0AAu                                /* steps 1, 3, 5, 7: a third of the shift's, not an eighth */
 static int32_t kn_rate(int32_t Lb, int k) { const int32_t v = Lb << RT_S[k]; return (RT_TRIP >> k & 1u) ? v / 12 : v >> 3; }
 static int32_t kn_str(int32_t Lb, int k) { return (Lb << k) >> 3; }
+#ifndef FL_Q1                                         /* filter's damping (1/Q, Q14), its two stages. 0.28 (Tim: "increase the
+                                                      * resonance on the DJ filter a little so it's more pronounced"; he
+                                                      * chose A of three sweeps): Q 0.71 and 2.0, +4 dB at the cutoff (+3
+                                                      * at 5.7 kHz); 0.27 Q 0.54 and 1.31, Butterworth, flat */
+#define FL_Q1 23174
+#define FL_Q2 8192
+#endif
 #define FL_FLAT 15                                    /* filter: 0..14 low pass 44 Hz .. 5.7 kHz, 15 flat, 16..30 high pass */
 static int32_t fl_hz(int k)                           /* the filter's cutoff (Hz), half an octave a step */
 {
@@ -1091,9 +1132,9 @@ AI void fx_sample(const int f, int32_t *l, int32_t *r, int32_t fq, int32_t aux) 
     case FX_THIN:
         for (int c = 0; c < 2; c++) { int32_t h; svf(&sv[1][c], in[c] * 16, fq, 16384, &h); out[c] = h >> 4; }
         break;
-    case FX_FILTER:                                   /* 4 poles: two stages, Q 0.54 and 1.31 (Butterworth); aux: 1 low, 2 high pass */
-        if (aux == 1) for (int c = 0; c < 2; c++) out[c] = svf(&sv2[c], svf(&sv[2][c], in[c] * 16, fq, 30274, 0), fq, 12540, 0) >> 4;
-        else if (aux == 2) for (int c = 0; c < 2; c++) { int32_t h, h2; svf(&sv[2][c], in[c] * 16, fq, 30274, &h); svf(&sv2[c], h, fq, 12540, &h2); out[c] = h2 >> 4; }
+    case FX_FILTER:                                   /* 4 poles: two stages (FL_Q1, FL_Q2); aux: 1 low, 2 high pass */
+        if (aux == 1) for (int c = 0; c < 2; c++) out[c] = svf(&sv2[c], svf(&sv[2][c], in[c] * 16, fq, FL_Q1, 0), fq, FL_Q2, 0) >> 4;
+        else if (aux == 2) for (int c = 0; c < 2; c++) { int32_t h, h2; svf(&sv[2][c], in[c] * 16, fq, FL_Q1, &h); svf(&sv2[c], h, fq, FL_Q2, &h2); out[c] = h2 >> 4; }
         else { out[0] = in[0]; out[1] = in[1]; }      /* flat */
         break;
     case FX_WAH:
@@ -1845,7 +1886,8 @@ static void fx_block(int32_t adv)
  * counts only if that's its bar's now, so a bar is cleared by a new generation, not a wipe (the pool is wiped in 16
  * blocks only at the first use and when the generations run low). Orange's steps are a list in tick order. The loop
  * starts on the beat s6 came on (the juggler's bar 1), runs while the tape plays, and keeps its place when it grows;
- * shorter, it keeps the bars before the cut. Its keys play as if they were held with yours (merge). */
+ * shorter, it plays the bars before its end and keeps the rest for when it grows (0.28). Its keys play as if they
+ * were held with yours (merge). */
 #define LP_TPB 768                                    /* ticks a beat */
 #define LP_BAR (4 * LP_TPB)
 #define LP_ROWS (4 * LP_BAR)                          /* = BX_N */
@@ -1863,7 +1905,18 @@ static int32_t lp_x0, lp_nx;                          /* the loop's first beat (
 static int64_t lp_P0;                                 /* the loop's start, in ticks from lp_x0 */
 static uint32_t lp_keys;                              /* the keys the loop holds this block */
 static uint32_t lp_st[24], lp_sc;                     /* each key's place in the order they went down, as last written: the
-                                                       * loop's newest and older (merge) */
+                                                       * loop's newest and older (merge) where a tick doesn't say */
+static int8_t lp_pn = -1, lp_po = -1;                 /* 0.28: the keys of the newest and the older effect at the block's
+                                                       * last tick with any, as written there (bit 0 of a word: the higher
+                                                       * key went down last); -1: none, or not known */
+static void lp_pair(uint32_t w)                       /* a word's effects: the newest and the older */
+{
+    int lo = -1, hi = -1, n = 0;
+    for (int i = 1; i < 20; i++) if (w >> i & 1u) { if (lo < 0) lo = i; hi = i; n++; }
+    if (n == 1) { lp_pn = (int8_t)lo; lp_po = -1; }
+    else if (n == 2) { lp_pn = (int8_t)(w & 1u ? hi : lo); lp_po = (int8_t)(w & 1u ? lo : hi); }
+    else lp_pn = lp_po = -1;                          /* (none, or more than two: the stamps) */
+}
 static uint32_t *lp_m0;                               /* the memory last seen (the pool's fixed on the OP-1: one wipe at the start) */
 static volatile int32_t lp_pos; static volatile uint8_t lp_bars, lp_wr;   /* the screen: the tick it's at, its bars, writing */
 #define LP_CELL 48                                    /* the screen's map (Tim): a bit each 48 ticks (1/16 beat), any effect */
@@ -1892,28 +1945,18 @@ static void lp_clear(void)                            /* every bar empty, no ste
     for (int b = 0; b < 4; b++) if (lp_dirty >> b & 1) lp_bg[b] = lp_gn++;
     lp_dirty = 0;
 }
-static void lp_cut(int b)                             /* bar b dropped (the loop got shorter) */
-{
-    lp_map[2 * b] = lp_map[2 * b + 1] = 0;            /* (a bar: 64 cells) */
-    if (lp_mc >= b * LP_BAR && lp_mc < (b + 1) * LP_BAR) lp_mc = -1;
-    if (!(lp_dirty >> b & 1)) return;
-    lp_dirty &= (uint8_t)~(1u << b);
-    if (lp_gn < 255) { lp_bg[b] = lp_gn++; return; }
-    uint32_t *m = lp_mem() + b * LP_BAR;               /* out of generations (~120 cuts in one press of key 6): clear it */
-    touch((const int16_t *)m, 2 * LP_BAR);
-    for (int k = 0; k < LP_BAR; k++) m[k] = 0;
-}
 static void lp_len(int n, int64_t t)                  /* orange set n bars (0: off), at tick t */
 {
     const int o = lp_n; lp_n = (uint8_t)n;
     if (!n) { lp_clear(); return; }
     if (!o) { lp_P0 = fdiv(t, LP_BAR) * LP_BAR; lp_nx = -1; return; }   /* on again: from its bar, on the bar grid */
     const int32_t Lo = o * LP_BAR; int32_t p = (int32_t)r64(t - lp_P0, Lo); if (p < 0) p += Lo;
-    if (n < o) {
-        for (int b = n; b < o; b++) lp_cut(b);
-        const int32_t L = n * LP_BAR; int k = 0;
-        while (k < ke_n && (int32_t)(ke[k] >> 12) < L) k++;
-        ke_n = k; if (ke_i > k) ke_i = k;
+    if (n < o) {                                      /* 0.28 (Tim: keep the dropped bars, "unless the user moves the bar
+                                                       * count to 0, that should clear the loop"): shorter only plays fewer
+                                                       * bars. The ones past its end keep their rows, steps and map, and
+                                                       * come back when it's longer; off and key 6 let go clear them */
+        const int32_t L = n * LP_BAR;
+        if (lp_mc >= L) lp_mc = -1;                   /* its cell is past the end */
         p = (int32_t)r64(p, L);
     }
     lp_P0 = t - p;                                    /* the same place (or its place in the bars kept) */
@@ -2001,7 +2044,7 @@ static void rec_block(int32_t adv)                    /* before the juggler: thi
     lp_bars = m ? kv[FX_REC] : 0;
     if (!m || lp_wipe) { lp_keys = 0; lp_wr = 0; lp_wl = 0; lp_rh = 0; lp_tn = 0; lp_ezn = 0; kq_r = kq_w; return; }   /* no memory, a wipe */
     if (!active || adv <= 0) {                        /* the tape stopped (chop_block stops on adv <= 0 too): orange still
-                                                       * sets the length, off clears, shorter cuts; played again, bar 1 */
+                                                       * sets the length, off clears, shorter hides; played again, bar 1 */
         if (lp_tn && lp_n) lp_erase(m, lp_n * LP_BAR);   /* is that beat (the anchor), so the tick doesn't matter. A quiet */
         if (lp_ezn) lp_ez_run(m, 256);                   /* stretch the tape stopped in is kept */
         if (kv[FX_REC] != lp_n) lp_len(kv[FX_REC], 0);
@@ -2039,13 +2082,22 @@ static void rec_block(int32_t adv)                    /* before the juggler: thi
         if (wq && lp_ezn && (lp_pend(a) || lp_pend(e < L ? e : e - L))) lp_ez_run(m, LP_ROWS);   /* (writing into it: rare) */
     }
     const int sk = wq && lp_wl && a == lp_pe;         /* the tick the last block wrote, shared: it keeps that */
-    uint32_t keys = 0;
+    uint32_t keys = 0, wv = live, wl = 0;
+    if (wq) {                                         /* 0.28 (Tim: "Ghost followed by gate is different from gate followed
+                                                       * by ghost"): a word keeps what plays, the two newest effects (a third
+                                                       * drops the first, as held), and which of them went down last */
+        int n = -1, o = -1;
+        for (int k = 0; k < cur.nfk; k++) { const int i = cur.fk[k]; if (i >= 1 && i < 20) { o = n; n = i; } }
+        wv = live & ~0x000FFFFEu;
+        if (n >= 0) wv |= 1u << n;
+        if (o >= 0) { wv |= 1u << o; if (n > o) wv |= 1u; }
+    }
     if (a != lp_nx && a != lp_pe) lp_mc = -1;         /* a jump: the cell it left isn't known whole */
     for (int32_t k = 0, r = a; k < cnt; k++, r = r + 1 < L ? r + 1 : 0) {
         const int b = lp_bar(r); uint32_t w = m[r];
         if ((w >> 24) != lp_bg[b] || lp_pend(r)) w = (uint32_t)lp_bg[b] << 24;   /* another generation's, or to clear: empty */
-        if (wq && !(sk && !k)) { w = (uint32_t)lp_bg[b] << 24 | live; m[r] = w; lp_dirty |= (uint8_t)(1u << b); }
-        keys |= w;
+        if (wq && !(sk && !k)) { w = (uint32_t)lp_bg[b] << 24 | wv; m[r] = w; lp_dirty |= (uint8_t)(1u << b); }
+        keys |= w; if (w & 0x000FFFFEu) wl = w;   /* the last with an effect: its order */
         if (lp_mc < 0 || (uint32_t)(r - lp_mc) >= LP_CELL) {   /* into the next cell: the last one's known (the map) */
             if (lp_mc >= 0) lp_mset(lp_mc, lp_ma != 0);
             const int32_t c0 = r / LP_CELL * LP_CELL;  /* came in at its start: from nothing; mid-cell (a jump): as it was */
@@ -2055,6 +2107,7 @@ static void rec_block(int32_t adv)                    /* before the juggler: thi
     }
     if (wr) keys = live;                              /* held: only what you hold plays (and shows), not the tick shared
                                                        * with the last block */
+    if (wl && !wr) lp_pair(wl); else lp_pn = lp_po = -1;
     if (tent) {                                       /* quiet: the stretch grows (the tick shared with the last block is
                                                        * the stretch's already, or the last write's) */
         const int s1 = (lp_tn || lp_wl) && a == lp_pe;
@@ -2109,7 +2162,15 @@ static void merge(void)
     }
     int8_t fx = -1, fx2 = -1; uint32_t s1 = 0, s2 = 0;   /* no effect held: the loop's as recorded, the last two that
                                                        * went down (lp_st) the newest and the older */
-    for (int i = 1; i < 20; i++) if ((lp_keys >> i & 1u) && KEY_FX[i] >= 0) {
+    const int pn = lp_pn >= 0 && (lp_keys >> lp_pn & 1u) ? lp_pn : -1, po = pn >= 0 && lp_po >= 0 && (lp_keys >> lp_po & 1u) ? lp_po : -1;
+    if (pn >= 0) {                                    /* 0.28: as that tick has them; one alone, the other from the stamps
+                                                       * (an effect ending in this block: the older, as before) */
+        fx = KEY_FX[pn]; if (po >= 0) fx2 = KEY_FX[po];
+        if (po < 0) for (int i = 1; i < 20; i++) if ((lp_keys >> i & 1u) && KEY_FX[i] >= 0 && i != pn) {
+            const uint32_t st = lp_st[i];
+            if (fx2 < 0 || (int32_t)(st - s2) > 0) { fx2 = KEY_FX[i]; s2 = st; }
+        }
+    } else for (int i = 1; i < 20; i++) if ((lp_keys >> i & 1u) && KEY_FX[i] >= 0) {
         const uint32_t st = lp_st[i];
         if (fx < 0 || (int32_t)(st - s1) > 0) { fx2 = fx; s2 = s1; fx = KEY_FX[i]; s1 = st; }
         else if (fx2 < 0 || (int32_t)(st - s2) > 0) { fx2 = KEY_FX[i]; s2 = st; }
@@ -2241,6 +2302,11 @@ static char *put_i(char *o, int32_t v)
 #define TC_REPORT 1
 #endif
 #ifdef TC_REPORT
+static char *put_ds(char *o, uint32_t b)              /* blocks as seconds to a tenth (689 blocks a second) */
+{
+    const uint32_t ds = (b * 10u + 344u) / 689u;
+    o = put_i(o, (int32_t)(ds / 10u)); *o++ = '.'; *o++ = (char)('0' + ds % 10u); return o;
+}
 static char rep_t[96]; static uint8_t rep_n, rep_sess; static uint32_t rep_at;   /* 0.27 (Tim: "never can photograph
                                                       * it fast enough"): the report again every ~2 s, 3 more times, till
                                                       * s6 goes down again */
@@ -2254,12 +2320,23 @@ static void tc_service(void)
         const int erred = err_hi >= err_lo && (err_lo != 0 || err_hi != 0);   /* a locate landed off (0.21: the range is
                                                       * unset, lo > hi, when nothing jumped: 0.20 took that for an error) */
         if ((fail & ~1) || erred) {                   /* fail 1: the tape stopped under s6, nothing wrong */
-            char *o = rep_t;
-            o = put_s(o, "s6 jumps "); o = put_i(o, n_jumps);
-            if (err_hi >= err_lo) { o = put_s(o, " err"); o = put_i(o, err_lo); o = put_s(o, ".."); o = put_i(o, err_hi); }
-            o = put_s(o, " lat"); o = put_i(o, tc_lat); o = put_s(o, " b"); o = put_i(o, tc_bias);
+            char *o = rep_t;                          /* 0.28 (Tim's photo: "s6 jumps 1133 err-74860..273738 lat2 b64 f1
+                                                       * off", cut there): a toast shows 47 characters (kennel's
+                                                       * toast_text), so short names, the new fields first */
+            o = put_s(o, "s6 j"); o = put_i(o, n_jumps);
+            if (n_off) {                              /* far off: how many, the last's time before the run's end, the
+                                                       * first's after its start */
+                o = put_s(o, " o"); o = put_i(o, n_off);
+                o = put_s(o, " z"); o = put_ds(o, run_t1 - off_tl); o = put_s(o, " a"); o = put_ds(o, (uint32_t)off_t1);
+                if (off_k >= 0) { o = put_s(o, " k"); o = put_ds(o, (uint32_t)off_k); }   /* the first, after key 4 or 5 */
+            }
+            if (err_hi >= err_lo) { o = put_s(o, " e"); o = put_i(o, err_lo); o = put_s(o, ".."); o = put_i(o, err_hi); }
             if (fail) { o = put_s(o, " f"); o = put_i(o, fail); }
+            if (run_rs) o = put_s(o, " r");           /* the run went on after a stop under s6 */
             if (n_wraps) { o = put_s(o, " w"); o = put_i(o, n_wraps); }   /* 0.27: the tape loop's wraps a watch saw */
+            if (n_st) { o = put_s(o, " s"); o = put_i(o, n_st); }   /* moved by keys 4 and 5 (not errors) */
+            if (tc_lat != 2 || tc_bias != 64) { o = put_s(o, " l"); o = put_i(o, tc_lat); o = put_s(o, " b"); o = put_i(o, tc_bias); }
+            if (o > rep_t + 47) o = rep_t + 47;      /* as the toast shows it */
             *o = 0; op1_toast(rep_t); rep_n = 3; rep_at = blk_count; rep_sess = lp_sess;
         }
     }
@@ -2451,12 +2528,15 @@ static void make_view(const snap_t *s, view_t *v)
 #endif
         return;
     }
-    const int f = sfx;                                /* the newest held. None: orange is the loop's length, and Record's
+    /* 0.27 (Tim): the length in words while orange is down, and 1.5 s after. 0.28 (Tim: "the UI should only show the
+     * loop value; currently it's jumping around to any recorded FX states at the same time"): then the loop's effects
+     * don't show */
+    const int len_on = !s->rec && kn_fx == FX_REC && (kn_push || blk_count - len_t < LEN_SHOW);
+    const int f = len_on ? -1 : sfx;                  /* the newest held. None: orange is the loop's length, and Record's
                                                        * name never shows (Tim) */
     if (f < 0) {
         if (s->rec && !lp_mem()) put_s(v->val, "no memory")[0] = 0;   /* Record can't loop */
-        else if (!s->rec && kn_fx == FX_REC && (kn_push || blk_count - len_t < LEN_SHOW)) {   /* 0.27 (Tim): the length in
-                                                       * words while orange is down, and 1.5 s after */
+        else if (len_on) {
             const uint8_t n = kv[FX_REC] < 5 ? kv[FX_REC] : 4;   /* Tim: "BAR" stays put, the S comes and goes */
             v->lic = 1;                               /* Tim: the tape screen's loop sign, in orange, not "loop" */
             if (!n) put_s(v->val, "off")[0] = 0;

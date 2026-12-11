@@ -62,11 +62,11 @@ With key 6 on, tap Shift to flip to FX mode. Hold Shift instead and it flips bac
 
 ## Record
 
-**Record** (low F, held) puts what you play in FX mode into a loop: the effects, the track keys and orange's turns, in time. Let go and the loop plays them back, as if you were still holding them.
+**Record** (low F, held) puts what you play in FX mode into a loop: the effects (two at once in the order you pressed them), the track keys and orange's turns, in time. Let go and the loop plays them back, as if you were still holding them.
 
 - **It writes over.** Hold Record with an effect and only that effect goes in where you hold it. Hold Record alone and that stretch goes quiet, so tap it alone to clear a spot.
 - **An effect you hold wins.** Hold one over the loop and only yours plays, with or without Record. Let go and the loop plays on.
-- **The length.** With nothing held, push orange and turn it: off, or 1 to 4 bars. The window shows the tape's loop sign and the length. It starts at 2. A shorter loop keeps the bars before the cut; off clears it.
+- **The length.** With nothing held, push orange and turn it: off, or 1 to 4 bars. The window shows the tape's loop sign and the length. It starts at 2. A shorter loop keeps the bars past its end, so turning it longer brings them back. Off clears it.
 - **Its life.** The loop starts empty when key 6 goes on, and keeps playing in the juggler and back in FX mode. Record itself works only in FX mode. Letting go of key 6 clears the loop.
 - **The screen.** Holding Record turns the fist over. The window's bottom edge is the loop's bars, filling as it plays: orange where the loop holds an effect, white where it holds none, and dim orange ahead where it holds one. While you hold Record, the stretch you're writing is red.
 

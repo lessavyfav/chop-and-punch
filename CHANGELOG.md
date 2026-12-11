@@ -2,6 +2,16 @@
 
 Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are named as they were at the time; 0.18 renamed Close, Throw and Formant to Thick, Echo and Mouth. s6 is key 6, the tape's Chop trick (the docs call it that since 0.23).
 
+## 0.28 (2026-12-11)
+
+- Fixed: after the tape stopped mid-bar (or under key 6 while a chop played), a fresh key 6 press could put the chops' bar a step or so off the tape's bar line: the screen showed key 1 on the first 1/16 while you heard the second (Tim). The bar now comes from the tape's position, whatever the OP-1's clock is doing.
+- With nothing held and orange pushed for the loop's length, the window shows only the length, not the effects the loop is playing (Tim: "it's jumping around to any recorded FX states at the same time"). Turning the length doesn't touch what the loop recorded.
+- Two effects recorded together play back in the order you pressed them, whichever you let go first (Tim: "Ghost followed by gate is different from gate followed by ghost"). Letting go of the second one first used to swap them. Three held together record as they play: the two newest.
+- A shorter loop keeps the bars past its end: turn it longer again and they come back as they were (Tim). Off still clears the loop, and so does letting go of key 6.
+- Filter has a little resonance: about 4 dB at the cutoff, low and high pass, so its sweep is more pronounced (Tim: "increase the resonance on the DJ filter a little"). It was flat before.
+- Keys 4 and 5 (the OP-1's tape stop and reverse) under key 6: the engine no longer takes their moves of the playhead for its own jumps, so it learns nothing wrong from them. A chop right after one could land up to 1,024 samples (23 ms) off; it doesn't now (Tim's photos of the pop-up: "both times I was hitting 4s and 5s").
+- Private test builds: the "s6 jumps" pop-up is shorter, to fit the OP-1's 47 characters (it was cut after "off"). It also says how many jumps landed far off (o), the last one's time before the run ended (z), the first's after the tape started (a) and after key 4 or 5 (k), whether the run went on after a stop under key 6 (r), and the moves keys 4 and 5 made (s).
+
 ## 0.27 (2026-12-10)
 
 - Up and Down are one Order key on high C#: each tap goes to the next order, as played, forward, backward (Tim).

@@ -6,6 +6,8 @@ test/host2
 test/host_cpu
 test/host_ghost
 test/host_tc
+test/host_restart
+test/host_fresh
 test/proto_back
 test/proto_formant
 test/render_back
