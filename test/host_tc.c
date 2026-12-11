@@ -765,6 +765,11 @@ int main(void)
     transport = OP1_TAPE_STOPPED; idle(3); CHECK(S()->on && !active, "tape stopped: the engine stops, s6 stays latched");
     tc_event(OP1_EV_SERVICE, 0);                      /* 0.21: Tim's "s6 jumps 0 lat2 b64 f1": a plain stop says nothing */
     CHECK(last_toast[0] == 0, "tape stopped under s6, nothing jumped: no report (%s)", last_toast);
+#ifndef TC_REPORT
+    fail = 4; err_lo = -100; err_hi = 100; report = 1; tc_event(OP1_EV_SERVICE, 0);   /* 0.27 (Tim): public builds say nothing */
+    CHECK(last_toast[0] == 0 && !report, "no TC_REPORT: a locate off or never seen, no report (%s)", last_toast);
+    err_lo = 0x7FFFFFFF; err_hi = -0x7FFFFFFF;
+#else
     fail = 4; report = 1; tc_event(OP1_EV_SERVICE, 0);
     CHECK(strncmp(last_toast, "s6 jumps 0", 10) == 0 && strstr(last_toast, " f4"), "a locate never seen: reported (%s)", last_toast);
     { int again = 0, early = 0;                       /* 0.27 (Tim): again every ~2 s, 3 more times */
@@ -776,6 +781,7 @@ int main(void)
       report = 1; tc_event(OP1_EV_SERVICE, 0); const uint8_t s0 = lp_sess; lp_sess++;
       last_toast[0] = 0; blk_count += REP_GAP; tc_event(OP1_EV_SERVICE, 0); lp_sess = s0;
       CHECK(last_toast[0] == 0 && !rep_n, "s6 down again: the report stops (%s)", last_toast); }
+#endif
     fail = 0; last_toast[0] = 0;
     transport = OP1_TAPE_PLAYING; idle(3); CHECK(active, "tape plays again: the chops come back");
     tc_event(OP1_EV_MODE, 0); idle(3); CHECK(!active, "off the page: the engine stops at once");

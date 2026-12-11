@@ -13,7 +13,7 @@ Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are
 - While orange is pushed for the length, and for 1.5 s after, the window shows the tape screen's loop sign, in orange, and the length: off, 1 bar, 2 bars, 3 bars or 4 bars (Tim). "Bar" stays in one place; only the s comes and goes (Tim).
 - Fixed: if the tape stopped, or hiccuped for a moment, while a chop played, the chops came back a step or so off: key 1 played the second step and key 16 the kick (Tim). They now go on from where they were.
 - Fixed: with the tape loop on, a chop that ended at the loop's end could send the next chop up to a bar off (Tim's photo of the "s6 jumps" pop-up). The tape's own wrap of the playhead was taken for our jump.
-- Test: the "s6 jumps" pop-up, which says a jump landed off, comes up 4 times, about 2 s apart, so it can be photographed. Pressing 6 again stops it. It now also says how many times the tape loop wrapped while a jump was due (w).
+- The "s6 jumps" pop-up, which said a jump landed off, is gone from the release (Tim). Private test builds can turn it back on (`TC_REPORT`, see DEVELOPING.md): there it comes up 4 times, about 2 s apart, so it can be photographed, and says how many times the tape loop wrapped while a jump was due (w).
 - With 2x off everything sounds as 0.26 did.
 
 ## 0.26 (2026-12-10)

@@ -2234,6 +2234,13 @@ static char *put_i(char *o, int32_t v)
     while (n) *o++ = t[--n];
     return o;
 }
+/* 0.27 (Tim, a photo of it: "I don't think this screen should be anywhere in the public release. Save it as a debugging
+ * feature we can turn on for future private builds"): the report is built only with TC_REPORT (define it at the top of
+ * a private build, or -DTC_REPORT on the host; barcpu has it). Without it the engine counts as before and says nothing. */
+#if defined(TC_CPU) && !defined(TC_REPORT)
+#define TC_REPORT 1
+#endif
+#ifdef TC_REPORT
 static char rep_t[96]; static uint8_t rep_n, rep_sess; static uint32_t rep_at;   /* 0.27 (Tim: "never can photograph
                                                       * it fast enough"): the report again every ~2 s, 3 more times, till
                                                       * s6 goes down again */
@@ -2257,6 +2264,9 @@ static void tc_service(void)
         }
     }
 }
+#else
+static void tc_service(void) { report = 0; }
+#endif
 #ifdef TC_CPU                                         /* the feature, and the saved settings' name */
 #define TC_ID "barcpu"
 #define TC_FEATURE FEATURE_barcpu

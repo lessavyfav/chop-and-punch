@@ -25,6 +25,8 @@ bash test/perf/reg.sh OUT && bash test/perf/cmp.sh OUT REF
 cc -std=gnu99 -DOP1_HOST -I test/mock/harness -I test/mock -I $SDK -I chopunch test/render_ui.c -o test/render_ui -lm && python3 test/screens_rec.py ../design/font/opfont.svg <mockup dir> OUT
 ```
 
+**The "s6 jumps" report** (a pop-up when a locate landed off, for photos of private builds) is built only with `TC_REPORT` (0.27, Tim: "Save it as a debugging feature we can turn on for future private builds"): add `#define TC_REPORT 1` above the includes in a scratch copy of `chopunch.c` before packing, or `-DTC_REPORT` on the host (`host_tc` runs its report checks with it, and checks that it stays quiet without). barcpu (`TC_CPU`) always has it. Public builds import no `op1_toast` at all.
+
 Pack from `ext/kennel` (K), with the toolchain on PATH: `cp -R chopunch $K/synth_sdk/plugins/chopunch`, `python3 tools/kennel/pack.py synth_sdk/plugins/chopunch -o <tapetricks>/build/chopunch.knl`, then `rm -rf "${K:?}/synth_sdk/plugins/chopunch"`. barcpu: `barcpu/barcpu.c`, `barcpu/plugin.json` and `chopunch/*.c`, `chopunch/*.h` into `plugins/barcpu/`, the same way.
 
 ## R246 tape tricks (stock op1_246.op1, disassembled 2026-12-04; not yet seen on hardware)
