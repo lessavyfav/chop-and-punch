@@ -142,7 +142,7 @@ CW = 65536                                              # chopunch.c CW_FULL
 # 19 echo). Mouth is left out: its orange values moved in 0.19 and 0.20.
 SCENES = {
     'tapechop-chop': 'chop:0,0,%d,16,548,5,358,0,0' % (-CW // 4),     # chops 3 6 10, 6 playing, the first 75 %
-    'tapechop-punch': 'punch:19,2,0,1',                                # echo, 1/8 dotted
+    'tapechop-punch': 'punch:19,5,0,1',                                # echo, 1/8 dotted (0.26: k 5)
     'tapechop-press': 'chop:0,0,0,16,2114,6,416,0,0',                  # chops 2 7 12, 7 playing
     'tapechop-up': 'chop:1,1,0,8,74,3,435,0,0',                        # 1/8 up
     'tapechop-down': 'chop:3,2,0,12,1156,7,640,0,0',                   # 8T down
@@ -151,14 +151,14 @@ SCENES = {
     'tapechop-w-whole': 'chop:0,0,0,16,548,5,358,0,0',
     'tapechop-w-last': 'chop:0,0,%d,16,548,5,358,0,0' % (CW // 2),
     'tapechop-filter': 'punch:4,9,0,1',                                # low pass 1 khz
-    'tapechop-gate': 'punch:6,2,0,1',                                  # no tracks
-    'tapechop-gate-13': 'punch:6,2,5,1',                               # tracks 1 and 3
-    'tapechop-sway': 'punch:15,2,10,1',                                # tracks 2 and 4
+    'tapechop-gate': 'punch:6,3,0,1',                                  # no tracks (0.26: k 3 is 1/16)
+    'tapechop-gate-13': 'punch:6,3,5,1',                               # tracks 1 and 3
+    'tapechop-sway': 'punch:15,6,10,1',                                # tracks 2 and 4, 1/4 (0.26: k 6)
     'tapechop-none': 'punch:-1,0,0,1',
-    'tapechop-nomem': 'punch:19,2,0,0',                                # echo without the pool buffer
+    'tapechop-nomem': 'punch:19,5,0,0',                                # echo without the pool buffer
     'tapechop-back-nomem': 'chop:0,0,0,16,548,5,358,1,1',
     'tapechop-two': 'two:16,3,20,24,0',                                # 0.22: ghost held, then mouth (orange turns mouth)
-    'tapechop-two-gate': 'two:4,8,6,2,9',                              # filter, then gate on tracks 1 and 4
+    'tapechop-two-gate': 'two:4,8,6,3,9',                              # filter, then gate on tracks 1 and 4
     # 0.24: Record + Filter at 1.35 bars of 2, writing since 1.05 (red); the loop holds effects at 0.10-0.45, 0.70-1.00,
     # 1.75-1.92 bars (test/screens_map.py's map-rec; render_ui's LOOP and MAP, in ticks)
     'tapechop-record': 'LOOP=2,4147,1,1,922;MAP=307-1382,2150-3072,3226-4608,5376-5898|punch:4,9,0,1',
