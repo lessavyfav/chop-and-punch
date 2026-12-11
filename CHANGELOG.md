@@ -2,6 +2,28 @@
 
 Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are named as they were at the time; 0.18 renamed Close, Throw and Formant to Thick, Echo and Mouth. s6 is key 6, the tape's Chop trick (the docs call it that since 0.23).
 
+## 0.27 (2026-12-10)
+
+- Up and Down are one Order key on high C#: each tap goes to the next order, as played, forward, backward (Tim).
+- 2x on high D# (Tim): each chop plays its first half twice, so 1/16 chops step at 1/32, 1/8 at 1/16, and so on. Tap it again for off; key 6 off clears it. It only does something while chops play.
+- Width and Back work on each half: 2x with width at 75 % plays 75 % of each half, and Back plays each half backwards.
+- "2x" shows right after the length's arrow, in the arrow's colour (Tim), centred on the line like "latch", and flips with Back.
+- The chops' bar starts on the tape's bar line, not the beat you press 6 in, so the leftmost key is the 1 of the bar (Tim: "I'd expect to be on the 1 of the bar and hear that kick"). A loop that doesn't start on a bar line starts its first bar on its first beat. If the OP-1's clock isn't following the tape, it's the beat you press 6 in, as before.
+- With no effect held, orange sets the loop's length only while it's pushed: push and turn (Tim: turning between effects kept changing or clearing the loop). There, a turn alone or a push alone does nothing. With an effect held, orange works as before.
+- While orange is pushed for the length, and for 1.5 s after, the window shows the tape screen's loop sign, in orange, and the length: off, 1 bar, 2 bars, 3 bars or 4 bars (Tim). "Bar" stays in one place; only the s comes and goes (Tim).
+- Fixed: if the tape stopped, or hiccuped for a moment, while a chop played, the chops came back a step or so off: key 1 played the second step and key 16 the kick (Tim). They now go on from where they were.
+- Fixed: with the tape loop on, a chop that ended at the loop's end could send the next chop up to a bar off (Tim's photo of the "s6 jumps" pop-up). The tape's own wrap of the playhead was taken for our jump.
+- Test: the "s6 jumps" pop-up, which says a jump landed off, comes up 4 times, about 2 s apart, so it can be photographed. Pressing 6 again stops it. It now also says how many times the tape loop wrapped while a jump was due (w).
+- With 2x off everything sounds as 0.26 did.
+
+## 0.26 (2026-12-10)
+
+- Gate, Trem, Wah, Sway, Thick, Thin and Phase all run from 1/32 to 4 bars, in the same 12 steps with triplets: 1/32, 16t, 1/16, 8t, 1/8, 4t, 1/4, 2t, 1/2, 1, 2 and 4 bars (Tim). Gate's manual is still left of 1/32.
+- Fade and Bounce run from 1/32 to 4 bars (Fade's 8 bars is gone). Echo gets 16t, 8t and 4t.
+- Every setting the effects had sounds the same, and the defaults haven't moved.
+- Your orange settings and the chop width are saved, so they come back after the OP-1 is turned off (Tim). A push of orange still gives the default.
+- If the beat clock runs while the tape is stopped, a rate longer than a beat no longer starts over every beat.
+
 ## 0.25 (2026-12-06)
 
 - With Back on, "latch" flips too, so the whole chop window reads backwards (Tim). The sound is the same.

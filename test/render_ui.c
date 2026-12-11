@@ -5,7 +5,7 @@
  * test/render_ui <scene>      (punch-1 .. punch-5, chop-1 .. chop-4)
  * test/render_ui chop:len,order,width,n,held,play,head,back,nomem | punch:fx,k,tracks,mem   (any state: the manual's
  *   figures, manual/make_page.py, and the GitHub page's GIFs, test/readme_gifs.py); 0.24: LOOP=bars,tick,writing,rec and LATCH=1
- *   in the environment add Record's loop and Latch */
+ *   in the environment add Record's loop and Latch; 0.27: DBL=1, 2x */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +20,8 @@ int op1_tape_transport(void) { return OP1_TAPE_PLAYING; }
 int op1_tape_stefan(void) { return 0; }
 int op1_tape_loop_get(int *on, int32_t *in, int32_t *out) { *on = 0; *in = 0; *out = 0; return 0; }
 void op1_toast(const char *t) { (void)t; }
+int op1_setting_get_str(const char *f, const char *k, char *o, int n) { (void)f; (void)k; (void)o; (void)n; return 0; }
+void op1_setting_set_str(const char *f, const char *k, const char *v) { (void)f; (void)k; (void)v; }   /* 0.26: no saved row */
 int16_t host_sine[8192]; int16_t host_vel[8];
 void host_line(void *r, const void *a, const void *b, int32_t w, const uint8_t *c)
 {
@@ -81,6 +83,8 @@ int main(int argc, char **argv)
     for (int a, b, k; mp && sscanf(mp, "%d-%d%n", &a, &b, &k) == 2; mp += k, mp += *mp == ',') /* cells, by their middles) */
         for (int c = 0; c < LP_ROWS / LP_CELL; c++) { const int m = c * LP_CELL + LP_CELL / 2; if (m >= a && m < b) lp_mset(c * LP_CELL, 1); }
     if (getenv("LATCH")) lat_on = 1;                  /* 0.24: Latch on (the juggler) */
+    if (getenv("LEN")) { kv[FX_REC] = (uint8_t)atoi(getenv("LEN")); kn_fx = FX_REC; kn_push = 1; }   /* 0.27: orange pushed, the length */
+    if (getenv("DBL")) snaps[snap_i].dbl = 1;         /* 0.27: 2x on */
     printf("FRAME\n"); tc_draw();
     return 0;
 }

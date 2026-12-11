@@ -14,7 +14,7 @@ def frame(font, scene, S):
     env = dict(os.environ)                           # 'LOOP=..;MAP=..;LATCH=1|scene': render_ui's env for the scene (0.24)
     if '|' in scene:
         pre, scene = scene.split('|', 1)
-        for k in ('LOOP', 'MAP', 'LATCH'): env.pop(k, None)
+        for k in ('LOOP', 'MAP', 'LATCH', 'LEN', 'DBL'): env.pop(k, None)
         env.update(kv.split('=', 1) for kv in pre.split(';') if kv)
     out = subprocess.run([BIN, scene], capture_output=True, text=True, check=True, env=env).stdout.split('FRAME\n', 1)[1]
     f = M.Frame(font, S); M.tape_sketch(f); d = f.d

@@ -17,6 +17,8 @@ int op1_tape_transport(void) { return OP1_TAPE_STOPPED; }
 int op1_tape_stefan(void) { return 0; }
 int op1_tape_loop_get(int *on, int32_t *in, int32_t *out) { *on = 0; *in = 0; *out = 0; return 0; }
 void op1_toast(const char *t) { (void)t; }
+int op1_setting_get_str(const char *f, const char *k, char *o, int n) { (void)f; (void)k; (void)o; (void)n; return 0; }
+void op1_setting_set_str(const char *f, const char *k, const char *v) { (void)f; (void)k; (void)v; }   /* 0.26: no saved row */
 void host_line(void *r, const void *a, const void *b, int32_t w, const uint8_t *c) { (void)r; (void)a; (void)b; (void)w; (void)c; }
 int16_t host_sine[8192]; int16_t host_vel[8];
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/banner.gif" alt="Chop And Punch, tape chops and punch-in effects for the OP-1, in five clips drawn by its own screen code: juggle the bar (three chops in the order pressed, then Up, then Down), turn the width (each chop cut to its first part, then its last), play it backwards (Back held: the window flips), punch in (Gate's track squares lighting, then Phase, then Echo over Phase: two at once), record a loop (Filter, then Gate, written in red and played back in orange along the bottom edge)" width="100%">
+  <img src="media/banner.gif" alt="Chop And Punch, tape chops and punch-in effects for the OP-1, in five clips drawn by its own screen code: juggle the bar (three chops in the order pressed, then first to last, then last to first), turn the width (each chop cut to its first part, then its last), play it backwards (Back held: the window flips), punch in (Gate's track squares lighting, then Phase, then Echo over Phase: two at once), record a loop (Filter, then Gate, written in red and played back in orange along the bottom edge)" width="100%">
 </p>
 
 <p align="center">
@@ -34,8 +34,8 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="media/juggle.gif" alt="The chop juggler: chops 7, 2 and 12 in the order pressed, then sorted with Up, then with Down; the arrow turns down, right, left">
-      <p><b>Juggle the bar.</b> The bottom 16 keys are chops of the bar under the head. Hold a few and they take turns, in the order you pressed them, or sorted with Up and Down.</p>
+      <img src="media/juggle.gif" alt="The chop juggler: chops 7, 2 and 12 in the order pressed, then sorted first to last, then last to first; the arrow turns down, right, left">
+      <p><b>Juggle the bar.</b> The bottom 16 keys are chops of the bar under the head. Hold a few and they take turns, in the order you pressed them, or sorted with Order. 2x plays each chop's first half twice.</p>
     </td>
     <td width="50%" valign="top">
       <img src="media/width.gif" alt="Orange turned while three chops play: the width box shrinks to each chop's first part, then its last">
@@ -76,10 +76,12 @@ It needs an original OP-1 running hundekraft 3.3.1 or newer. It works on the tap
 
 **Key 6: the chop juggler.** Tap key 6 to latch it, or hold it.
 
-<img src="manual/img/keys-chop.png" alt="The chop juggler's keys: low F to high G# are chops 1 to 16; high A 1/8, A# Back, B 1/4, C 8T, C# Up, D 4T, D# Down, E Latch" width="100%">
+<img src="manual/img/keys-chop.png" alt="The chop juggler's keys: low F to high G# are chops 1 to 16; high A 1/8, A# Back, B 1/4, C 8T, C# Order, D 4T, D# 2x, E Latch" width="100%">
 
 - **Chops:** hold one and it repeats. Hold several and they play one a step, in the order pressed.
-- **Lengths, Up and Down** stay set: tap one, tap another to replace it, tap it again to turn it off.
+- **Lengths** stay set: tap one, tap another to replace it, tap it again to turn it off.
+- **Order** stays set: tap it for first to last, again for last to first, again for the order pressed.
+- **2x** stays set: each chop plays its first half twice, so 1/16 chops step at 1/32.
 - **Latch:** chops you let go keep playing until you tap it off.
 - **Back** works while held.
 
@@ -94,8 +96,9 @@ It needs an original OP-1 running hundekraft 3.3.1 or newer. It works on the tap
 
 | | 🟠 orange |
 |---|---|
-| **Turn** | With chops held: their width. In FX mode: the setting of the effect pressed last; with none held, the loop's length (off, 1 to 4 bars). |
-| **Push** | Whole chops again, the effect's default, or a 2-bar loop. |
+| **Turn** | With chops held: their width. In FX mode: the setting of the effect pressed last. |
+| **Push** | Whole chops again, or the effect's default. |
+| **Push and turn** | In FX mode with nothing held: the loop's length (off, 1 to 4 bars). |
 
 Otherwise orange is the tape's or the mixer's own.
 
@@ -107,6 +110,7 @@ Otherwise orange is the tape's or the mixer's own.
 - **Echo and Ghost** ring on after you let go of the key, and fade out when key 6 lets go.
 - **The loop** starts empty with key 6 and plays on in the juggler; letting go of key 6 clears it.
 - **no memory:** Echo, Bounce, Record and Back need up to 408 KB of hundekraft's memory pool. Without it they show no memory instead of their value. Ghost brings its own.
+- **Your settings stay:** orange's settings and the chop width come back after the OP-1 is turned off.
 - **Keys 4 and 5** stay as they were.
 
 ## More

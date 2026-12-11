@@ -163,6 +163,8 @@ SCENES = {
     # 1.75-1.92 bars (test/screens_map.py's map-rec; render_ui's LOOP and MAP, in ticks)
     'tapechop-record': 'LOOP=2,4147,1,1,922;MAP=307-1382,2150-3072,3226-4608,5376-5898|punch:4,9,0,1',
     'tapechop-latch': 'LATCH=1|chop:0,0,0,16,548,5,358,0,0',          # Latch on: chops 3 6 10
+    'tapechop-2x': 'DBL=1|chop:0,1,0,16,548,5,358,0,0',               # 0.27: 2x on, forward, chops 3 6 10
+    'tapechop-looplen': 'LOOP=2,1500,0,0;LEN=2|punch:-1,0,0,1',       # 0.27: orange pushed and turned, 2 bars
 }
 
 def render(font_path):

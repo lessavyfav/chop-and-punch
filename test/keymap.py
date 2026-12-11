@@ -10,8 +10,8 @@ INK = {'chop': ('#4f72e8', '#8fa9ff'), 'len': ('#1d1d1b', '#f0f0ec'), 'hold': ('
        'trk': ('#3d8a3a', '#7fe07b'), 'filt': ('#4f72e8', '#8fa9ff'), 'weird': ('#d9482b', '#ff8a6c'),
        'time': ('#8656cc', '#c9a3ff'), 'track': ('#1d1d1b', '#f0f0ec'), 'rec': ('#e0203c', '#ff6b80')}
 CHOP = [(str(i + 1), 'chop') for i in range(16)] + [('1/8', 'len'), ('Back', 'hold'), ('1/4', 'len'), ('8T', 'len'),
-        ('Up', 'hold'), ('4T', 'len'), ('Down', 'hold'), ('Latch', 'len')]           # 0.24 (Tim): Latch in place of 16T
-CHOP_GROUPS = [(0, 'CHOPS 1–16', 'chop'), (16, 'LENGTHS · BACK · UP · DOWN · LATCH', 'len')]
+        ('Order', 'len'), ('4T', 'len'), ('2x', 'len'), ('Latch', 'len')]           # 0.24 (Tim): Latch in place of 16T; 0.27: Order, 2x
+CHOP_GROUPS = [(0, 'CHOPS 1–16', 'chop'), (16, 'LENGTHS · BACK · ORDER · 2X · LATCH', 'len')]
 FX = ([('Record', 'rec')] + [(n, 'trk') for n in ('Gate', 'Trem', 'Fade', 'Sway')] +     # 0.24 (Tim): Record on low F, 6/8 gone
       [(n, 'filt') for n in ('Filter', 'Thick', 'Thin', 'Wah', 'Mouth', 'Phase', 'Comb')] +
       [(n, 'weird') for n in ('Wobble', 'Ring', 'Pitch', 'Crunch', 'Grit')] +

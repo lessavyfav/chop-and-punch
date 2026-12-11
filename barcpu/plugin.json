@@ -11,6 +11,6 @@
     "key:mixer:s6"
   ],
   "author": "lessavyfav",
-  "version": "0.25",
+  "version": "0.27",
   "bigbuf": "tc_echo"
 }

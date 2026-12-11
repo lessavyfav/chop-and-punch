@@ -101,6 +101,8 @@ footer{flex-wrap:wrap}
   .hg-quick{break-before:auto;height:auto}     /* 0.24: the quick start opens page 1, under the title */
 }
 .figs2 .r .screen>img,.figs2 .r .screen figcaption{max-width:430px}
+.figs2.haskeys .r .screen{margin:0 0 10px}
+.figs2.haskeys .r .screen>img,.figs2.haskeys .r .screen figcaption{max-width:330px}   /* 0.27: two screens and the key map on one page */
 .diagram.keys{margin:2px 0 0}
 .diagram svg.keymap{display:block;width:100%;height:auto}
 .diagram.keys figcaption{max-width:none}
