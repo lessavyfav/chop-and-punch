@@ -37,8 +37,9 @@ int main(void)
     static int16_t mem[96 * 1024]; tc_echo.ptr = mem; tc_echo.size = sizeof mem;
     { op1_beat_t *bt = host_beat(); bt->len = (int64_t)22050 << 14; bt->next = 0; }
     run(50, 0, 0);
-    CHECK(!strcmp(FEATURE_barcpu.name, "barcpu") && !strcmp(FEATURE_barcpu.claims[0], "key:tape:s6") && !strcmp(FEATURE_barcpu.claims[1], "key:mixer:s6") && !FEATURE_barcpu.claims[2],
-          "the id barcpu, s6 claimed on the tape and the mixer");
+    CHECK(!strcmp(FEATURE_chopunch.name, "chopunch") && !strcmp(FEATURE_chopunch.claims[0], "key:tape:s6") && !strcmp(FEATURE_chopunch.claims[1], "key:mixer:s6") && !FEATURE_chopunch.claims[2]
+          && !strcmp(LPF_PATH, "/yaffs2/user/chopunch-loop.bin"),
+          "the id chopunch (0.30, Tim: a version of the plugin), its saved loop, s6 claimed on the tape and the mixer");
     key(K_S6, 1); run(2, 0, 0); key(K_SHIFT, 1); key(K_SHIFT, 0); fxk(FX_FORMANT, 1);
     run(6, 99000, 0);                                 /* 0.22: the switch and its first blocks count too */
     run(600, 31000, 0);

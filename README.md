@@ -108,9 +108,9 @@ Otherwise orange is the tape's or the mixer's own.
 - **Two modes, one keyboard:** a key let go in the other mode stays on. Set up chops, flip to FX mode, lift your fingers, and play effects over them.
 - **Mouth** jumps up or down at random on every step, by up to an octave, and glides there. Turn orange to slide through the vowels, from oo to ee.
 - **Echo and Ghost** ring on after you let go of the key, and fade out when key 6 lets go.
-- **The loop** starts empty with key 6 and plays on in the juggler; letting go of key 6 clears it.
+- **The loop** plays on in the juggler, waits while key 6 is off, and stays on the tape's bars, so a stop or a moved head keeps every effect where you recorded it. Off clears it.
 - **no memory:** Echo, Bounce, Record and Back need up to 408 KB of hundekraft's memory pool. Without it they show no memory instead of their value. Ghost brings its own.
-- **Your settings stay:** orange's settings and the chop width come back after the OP-1 is turned off.
+- **Your settings stay:** orange's settings, the chop width and the loop come back after the OP-1 is turned off.
 - **Keys 4 and 5** stay as they were.
 
 ## More

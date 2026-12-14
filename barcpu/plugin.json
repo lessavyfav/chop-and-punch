@@ -1,7 +1,7 @@
 {
-  "name": "barcpu",
+  "name": "chopunch",
   "kind": "feature",
-  "symbol": "FEATURE_barcpu",
+  "symbol": "FEATURE_chopunch",
   "loadable": true,
   "sources": [
     "barcpu.c"
@@ -11,6 +11,6 @@
     "key:mixer:s6"
   ],
   "author": "lessavyfav",
-  "version": "0.27",
+  "version": "0.31",
   "bigbuf": "tc_echo"
 }

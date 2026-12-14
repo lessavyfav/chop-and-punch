@@ -40,6 +40,7 @@ static void render(const demo_t *d, const char *dir)
     static int16_t out[2 * N];
     static int16_t pool[216 * 1024]; tc_echo.ptr = pool; tc_echo.size = sizeof pool;
     int64_t head = 0; pending = 0; tc_lat = 2; tc_bias = 64;
+    len_sel = LEN_16; dir_sel = 0; dbl_sel = 0; lat_on = 0; publish();   /* 0.29: each demo afresh (key 6 off keeps them) */
     const int b_on = blk_at(d->s6_on), b_off = blk_at(d->s6_off), b_bon = blk_at(d->back_on), b_boff = blk_at(d->back_off);
     for (int blk = 0; blk * 64 < N + 64 * 40; blk++) {
         if (blk == b_on) { key(K_S6, 1); if (d->len_key >= 0) { kx(d->len_key, 1); kx(d->len_key, 0); } for (int k = 0; k < d->nch; k++) kx(d->ch[k], 1); }

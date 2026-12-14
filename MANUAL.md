@@ -67,7 +67,9 @@ With key 6 on, tap Shift to flip to FX mode. Hold Shift instead and it flips bac
 - **It writes over.** Hold Record with an effect and only that effect goes in where you hold it. Hold Record alone and that stretch goes quiet, so tap it alone to clear a spot.
 - **An effect you hold wins.** Hold one over the loop and only yours plays, with or without Record. Let go and the loop plays on.
 - **The length.** With nothing held, push orange and turn it: off, or 1 to 4 bars. The window shows the tape's loop sign and the length. It starts at 2. A shorter loop keeps the bars past its end, so turning it longer brings them back. Off clears it.
-- **Its life.** The loop starts empty when key 6 goes on, and keeps playing in the juggler and back in FX mode. Record itself works only in FX mode. Letting go of key 6 clears the loop.
+- **Its life.** The loop keeps playing in the juggler and back in FX mode. Record itself works only in FX mode. Let go of key 6 and the loop waits, silent. Tap key 6 again and it plays on at once, each effect's orange where the loop left it. Only Off clears it all.
+- **It stays on the tape.** Each of the loop's bars is always the same bar of the tape, counted from the tape's start. Stop the tape, move the head, tap key 6 again: every effect is still where you recorded it.
+- **It's saved.** Half a second after it last changes, the loop is saved with its length and each effect's tracks. It comes back after power save or turning the OP-1 off.
 - **The screen.** Holding Record turns the fist over. The window's bottom edge is the loop's bars, filling as it plays: orange where the loop holds an effect, white where it holds none, and dim orange ahead where it holds one. While you hold Record, the stretch you're writing is red.
 
 ![Record held with Filter: the fist turned over, the red stretch is what this press writes, orange is what the loop already holds, and dim orange is ahead.](manual/img/tapechop-record.png)
@@ -125,4 +127,4 @@ In key order from low F#. The last column is what orange sets, with the default 
 - With two effects, the track keys go to the one pressed last. When key 6 lets go, every track's volume and pan goes back.
 - **no memory**: Echo, Bounce, Record and Back need up to 408 KB of hundekraft's memory pool. Without it they show no memory and don't play. Back also needs Echo's memory, so a ringing Echo stops.
 - **too slow**: an effect that needs more of the processor than is free stops until key 6 lets go.
-- Orange's settings and the chop width are saved, so they come back after the OP-1 is turned off. The loop's length isn't. A length, Order or 2x you set clears when key 6 lets go; Latch stays on until you tap it off.
+- Orange's settings, the chop width and the loop are saved, so they come back after the OP-1 is turned off. A length, Order, 2x and Latch's chops wait while key 6 is off and play again when it comes back on; Latch stays on until you tap it off.

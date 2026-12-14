@@ -2,6 +2,32 @@
 
 Chop And Punch's file and id are `chopunch` (`tapechop` until 0.21). Effects are named as they were at the time; 0.18 renamed Close, Throw and Formant to Thick, Echo and Mouth. s6 is key 6, the tape's Chop trick (the docs call it that since 0.23).
 
+## 0.31 (2026-12-13)
+
+- A little lighter again. With key 6 off, Chop And Punch rests once its effects' tails have faded: it only keeps count, on every page.
+- Back's memory records only in the chop juggler, not in FX mode, where Back can't be pressed. That leaves the effects about 4,000–6,000 cycles a block more.
+- So Back pressed in the first step after Shift back to the juggler starts a step later, as it does just after key 6 goes on. Letting go of Back can also end with up to 0.7 ms of silence where 0.30 played a sliver of older sound.
+- Fixed: with key 6 on, stopping the tape, moving it back past where the chops' bar starts and playing again could make Back's memory write outside its own memory. 0.28 to 0.30 did this too.
+- The CPU build shows where the time goes: while key 6 is on, a toast every 3 seconds or so gives each part's cycles (average and peak). The next one gives the screen: the OP-1's own tape drawing, the pop-up's, and frames a second.
+- Fixed (second build, 0.31b): after turning the OP-1 off and on, the older of two recorded effects could play on the whole mix instead of its own tracks. The saved loop now keeps each effect's tracks. A loop saved by 0.29 to 0.31 still loads, as before; record it again to keep its tracks.
+- Everything else sounds and looks as 0.30 did.
+
+## 0.30 (test build, 2026-12-13; released in 0.31)
+
+- Lighter on the OP-1's CPU, the same sound and screen. The pop-up now keeps the parts that don't move and puts them back each frame instead of drawing them again: about 23 drawing calls a frame instead of 108.
+- The pop-up's black background is one piece now. The old strips could let the tape screen show through faintly along 11 thin rows.
+- The loop's bottom edge, the labels and the chops' places no longer use slow divisions each frame, and neither do the chops' and the effects' timing each block. Back and Width run tighter loops.
+- Everything sounds as 0.29 did.
+
+## 0.29 (test build, 2026-12-13; released in 0.31)
+
+- Letting go of key 6 doesn't clear anything now (Tim: exiting "should not clear the punch recording or release latched chops"). The punch loop and its length, chops held by Latch, a latched length, Order and 2x all wait, silent, till key 6 comes back on, and then play again at once. Keys still down as key 6 goes off are dropped, as before, and so is Record.
+- The punch loop is cleared only by setting its length to off, or by recording over it with Record and no effect held (Tim).
+- The punch loop is pinned to the tape's bars: each of its bars is always the same bar of the tape, counted from the tape's start (Tim: "Yes, pin it"). Stopping the tape, moving the head and pressing key 6 again keep every effect where you recorded it on the tape. A 2-bar loop over a 3-bar tape loop plays its bars 1 2 1, 1 2 1. A tape loop whose in point is off a bar line keeps the tape's own bar lines. With nothing recorded, the loop starts on the tape's bar you're in. If the OP-1's clock isn't following the tape, the loop starts on the beat you press key 6 in, as before.
+- Coming back in, each effect's orange is at once where the loop left it at that point, unless you hold that effect.
+- The punch loop is saved on the OP-1 (`chopunch-loop.bin`), half a second after it last changed but not while Record is held, and comes back after power save or turning the OP-1 off (Tim: "even after power save", "off too"). A file that doesn't check out is ignored. Pressing key 6 before it has been read back (in the first tenth of a second) skips it, and the file stays as it was.
+- Everything else sounds as 0.28 did.
+
 ## 0.28 (2026-12-11)
 
 - Fixed: after the tape stopped mid-bar (or under key 6 while a chop played), a fresh key 6 press could put the chops' bar a step or so off the tape's bar line: the screen showed key 1 on the first 1/16 while you heard the second (Tim). The bar now comes from the tape's position, whatever the OP-1's clock is doing.

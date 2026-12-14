@@ -14,6 +14,12 @@ test/render_back
 test/render_fx
 test/render_ui
 test/render_width
+test/host_div
+test/host_prof
+test/host_rest
+test/host_split
+test/host_still
+test/host_pin
 test/*.dSYM/
 # the demo recordings (14 MB) stay local
 test/demo/
